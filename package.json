@@ -1,0 +1,19 @@
+{
+  "name": "ashen-reach",
+  "private": true,
+  "description": "A small third-person dark-fantasy action RPG for phones and desktop, built with three.js.",
+  "scripts": {
+    "serve": "python3 -m http.server 8765",
+    "test": "node tools/test/gameplay.test.js",
+    "shots": "node tools/test/screenshots.js",
+    "perf": "node tools/test/perf.js"
+  },
+  "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "@gltf-transform/functions": "^4.5.1",
+    "playwright": "^1.50.0",
+    "sharp": "^0.35.6",
+    "three": "0.160.0"
+  }
+}

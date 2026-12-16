@@ -1,0 +1,18 @@
+<!DOCTYPE html><html><body style="margin:0;background:#333"><script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';import * as SU from 'three/addons/utils/SkeletonUtils.js';
+const q=new URLSearchParams(location.search);const rots=JSON.parse(q.get('r'));const clips=q.get('a').split(',');const ch=q.get('c')||'warden';
+const W=220,H=260;const R=new THREE.WebGLRenderer({antialias:true});R.setSize(W*rots.length,H*clips.length);document.body.appendChild(R.domElement);R.setScissorTest(true);
+const S=new THREE.Scene();S.add(new THREE.HemisphereLight('#fff','#444',2.2));const L=new THREE.DirectionalLight('#fff',2);L.position.set(2,3,4);S.add(L);
+const cam=new THREE.PerspectiveCamera(40,W/H,.1,50);cam.position.set(1.3,1.3,2.4);cam.lookAt(0,1.05,0);
+const ld=new GLTFLoader();const base=(await ld.loadAsync('/mdl/'+ch+'.glb')).scene;
+const P=JSON.parse(q.get('p')||'[0,0.08,0.03]');
+for(let r=0;r<clips.length;r++){const clip=(await ld.loadAsync('/mdl/anim/'+clips[r]+'.glb')).animations[0];const t=+(q.get('t')||.3)*clip.duration;
+ for(let i=0;i<rots.length;i++){const o=SU.clone(base);S.add(o);const hand=o.getObjectByName('mixamorigRightHand');
+  const g=new THREE.Group();const blade=new THREE.Mesh(new THREE.BoxGeometry(.1,1.45,.022),new THREE.MeshStandardMaterial({color:'#aaa'}));blade.position.y=1.45/2+.14;g.add(blade);
+  const gd=new THREE.Mesh(new THREE.BoxGeometry(.36,.05,.07),new THREE.MeshStandardMaterial({color:'#c33'}));gd.position.y=.12;g.add(gd);
+  g.position.set(...P);g.rotation.set(...rots[i]);hand.add(g);
+  const m=new THREE.AnimationMixer(o);const tr=clip.tracks.find(t=>t.name==='mixamorigHips.position');if(tr)for(let k=0;k<tr.values.length;k+=3){tr.values[k]=0;tr.values[k+2]=0}
+  m.clipAction(clip).play();m.setTime(t);o.updateMatrixWorld(true);
+  const y=(clips.length-1-r)*H;R.setViewport(i*W,y,W,H);R.setScissor(i*W,y,W,H);R.setClearColor(i%2?'#3c3a37':'#444240');R.render(S,cam);S.remove(o)}}
+window.done=true;</script></body></html>

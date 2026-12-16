@@ -1,0 +1,8 @@
+node_modules/
+# Mixamo characters and animations: Adobe's terms don't allow redistributing them on their own.
+# Regenerate them locally (see README).
+mixamo/
+mdl/
+pak/
+*.png
+!sky_rgbe.png
