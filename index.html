@@ -108,7 +108,7 @@ body.gp .ov button:focus{outline:2px solid #fff;outline-offset:3px}
     </div>
     <button class="big" id="start" disabled>Loading…</button>
     <div id="load">Loading the world…</div>
-    <div id="help">Touch: left thumb moves, right thumb turns the camera, buttons fight.<br>Keyboard: WASD move · arrows or drag turn · J attack · K heavy · 1 and 2 skills · Space roll · L guard · F flask · Q lock · E talk<br>Controller: left stick move · right stick camera · R1 attack · R2 heavy · L2 and Y/△ skills · B/○ roll · L1 guard · X/□ flask · R3 lock · A/✕ talk<br>Skills spend focus (the blue bar); it refills over time and when your blows land.</div>
+    <div id="help">Touch: left thumb moves, right thumb turns the camera, buttons fight.<br>Keyboard: WASD move · arrows or drag turn · J attack · K heavy · 1 and 2 skills · Space roll · L guard · F flask · Q lock · E talk<br>PS5 controller: left stick move · right stick camera · R1 attack · R2 heavy · L2 and △ skills · ○ roll · L1 guard · □ flask · R3 lock · ✕ talk · Options pause<br>Skills spend focus (the blue bar); it refills over time and when your blows land.</div>
   </div>
 </div>
 
@@ -630,9 +630,9 @@ function layoutPad(){const W=innerWidth,H=innerHeight,sb=Math.max(14,parseFloat(
  for(const[id,[r,b,sz]]of Object.entries(pos)){const el=$(id);el.style.width=el.style.height=sz*Math.max(.8,s)+'px';el.style.right=(r*Math.max(.8,s)-sz*Math.max(.8,s)/2+8)+'px';el.style.bottom=(b*Math.max(.8,s)-sz*Math.max(.8,s)/2+sb)+'px'}
  $('bI').style.bottom=(H*.3)+'px';$('menuBtn').style.right='14px';$('menuBtn').style.top=(48)+'px'}
 
-/* ---------- gamepad: Xbox, PlayStation and other controllers in the browser's "standard" layout ----------
-   Souls-style layout: R1 attack, R2 heavy, L1 guard (hold), L2 skill 1, Y/△ skill 2, B/○ roll, X/□ flask, A/✕ talk, R3 lock on, Start pause.
-   In menus the D-pad moves between buttons, A/✕ chooses, B/○ backs out. */
+/* ---------- gamepad: labelled for the PS5 DualSense (other pads in the browser's "standard" layout work the same) ----------
+   Souls-style layout: R1 attack, R2 heavy, L1 guard (hold), L2 skill 1, △ skill 2, ○ roll, □ flask, ✕ talk, R3 lock on, Options pause.
+   In menus the D-pad moves between buttons, ✕ chooses, ○ backs out. */
 const GP={on:false,mx:0,my:0,rx:0,ry:0,guard:false,prev:[],pad:null,blocked:false,seen:false};
 const GPMAP={5:'attack',7:'heavy',1:'roll',2:'flask',6:'s1',3:'s2',0:'interact',10:'lock',11:'lock',9:'pause'};
 const dz=v=>Math.abs(v)<.18?0:(v-Math.sign(v)*.18)/.82;
@@ -766,7 +766,7 @@ function update(dt){T+=dt;windU.uTime.value=T;pollPad();
  const wx=fx*-my+(-fz)*mx,wz=fz*-my+fx*mx; // forward*(-my) + right*(mx), right=(-fz,fx)
  const moving=Math.hypot(wx,wz)>.12;
  pl.blocking=(holdBtns.bB||keys.KeyL||GP.guard)&&!busy()&&pl.st>0;
- const it=nearestInteract();const bI=$('bI');if(it){bI.textContent=it.label;bI.style.display=isTouch&&!GP.on?'block':'none';if(GP.on)note('A · '+it.label,600);else if(!isTouch)note('E · '+it.label,600)}else bI.style.display='none';
+ const it=nearestInteract();const bI=$('bI');if(it){bI.textContent=it.label;bI.style.display=isTouch&&!GP.on?'block':'none';if(GP.on)note('✕ · '+it.label,600);else if(!isTouch)note('E · '+it.label,600)}else bI.style.display='none';
  if(act.interact&&it&&!busy()){interact(it)}
  if(act.lock){if(pl.lock)pl.lock=null;else{let best=null,bd=22;for(const e of targets()){const d=Math.hypot(e.x-pl.x,e.z-pl.z);if(d<bd){bd=d;best=e}}pl.lock=best}}
  if(pl.lock&&(pl.lock.dead||Math.hypot(pl.lock.x-pl.x,pl.lock.z-pl.z)>28))pl.lock=null;

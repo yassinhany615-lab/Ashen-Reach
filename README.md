@@ -11,7 +11,7 @@ python3 -m http.server 8765    # from the repository root
 ```
 Open http://localhost:8765. The characters also need the `pak/` files, which are **not in this repository** (see below).
 
-Controls: touch joystick and buttons on phones. Controller (Xbox / PlayStation layout): left stick move, right stick camera, R1 attack, R2 heavy, L2 and Y/△ skills, B/○ roll, L1 guard, X/□ flask, R3 lock on, A/✕ talk, Start pause; the D-pad and A/B work the menus. Keyboard: WASD move, arrows or drag to turn, J attack, K heavy, 1 and 2 skills, Space roll, L guard, F flask, Q lock on, E talk.
+Controls: touch joystick and buttons on phones. PS5 controller (DualSense): left stick move, right stick camera, R1 attack, R2 heavy, L2 and △ skills, ○ roll, L1 guard, □ flask, R3 lock on, ✕ talk, Options pause; in menus the D-pad moves, ✕ chooses and ○ backs out. Other controllers work with the same button positions. Keyboard: WASD move, arrows or drag to turn, J attack, K heavy, 1 and 2 skills, Space roll, L guard, F flask, Q lock on, E talk.
 
 ## What's in the repository
 
