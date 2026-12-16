@@ -11,7 +11,7 @@ python3 -m http.server 8765    # from the repository root
 ```
 Open http://localhost:8765. The characters also need the `pak/` files, which are **not in this repository** (see below).
 
-Controls: touch joystick and buttons on phones. Keyboard: WASD move, arrows or drag to turn, J attack, K heavy, 1 and 2 skills, Space roll, L guard, F flask, Q lock on, E talk.
+Controls: touch joystick and buttons on phones. Controller (Xbox / PlayStation layout): left stick move, right stick camera, R1 attack, R2 heavy, L2 and Y/△ skills, B/○ roll, L1 guard, X/□ flask, R3 lock on, A/✕ talk, Start pause; the D-pad and A/B work the menus. Keyboard: WASD move, arrows or drag to turn, J attack, K heavy, 1 and 2 skills, Space roll, L guard, F flask, Q lock on, E talk.
 
 ## What's in the repository
 
@@ -23,7 +23,7 @@ Controls: touch joystick and buttons on phones. Keyboard: WASD move, arrows or d
 | `voice/` | Voice lines generated with ElevenLabs |
 | `tools/build-models.mjs` | Optimises Mixamo exports (WebP textures, trimmed animation tracks) |
 | `tools/pack-png.mjs` | Wraps `.glb` files in greyscale PNGs, because the hosting used only serves image types; `index.html` unpacks them with `DecompressionStream` |
-| `tools/test/` | Playwright checks: gameplay regression for both classes, screenshots, draw calls |
+| `tools/test/` | Playwright checks: gameplay regression for both classes, simulated-controller test, screenshots, draw calls |
 | `tools/preview/` | Dev pages for filmstrips of clips and for fitting a sword to a hand bone (they expect three.js at `/three/` and the models at `/mdl/` and `/mx/`) |
 
 ## Characters (not included)

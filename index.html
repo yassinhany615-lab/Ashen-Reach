@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Ashen Reach</title>
-<meta name="claude:search" content="Ashen Reach is a small third-person dark-fantasy action RPG for phones and desktop. You explore a hazy golden wasteland as a greatsword warrior or an ember witch with motion-captured animation and special skills, talk to voice-acted characters, fight the walking dead, mutated ravagers and knights, rest at beacons and face a boss beyond a stone bridge. Touch joystick and action buttons on mobile, keyboard on desktop. A soulslike, open-world style.">
+<meta name="claude:search" content="Ashen Reach is a small third-person dark-fantasy action RPG for phones and desktop. You explore a hazy golden wasteland as a greatsword warrior or an ember witch with motion-captured animation and special skills, talk to voice-acted characters, fight the walking dead, mutated ravagers and knights, rest at beacons and face a boss beyond a stone bridge. Touch joystick and action buttons on mobile, keyboard on desktop, and game controllers. A soulslike, open-world style.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
@@ -54,6 +54,8 @@ canvas{display:block}
 #title p{color:#cbbd9f;max-width:560px;margin:12px auto 22px;text-shadow:0 1px 3px #000}
 .big{font:400 22px "IM Fell English SC",serif;color:#16110b;background:linear-gradient(#e7cf8f,#b48c45);border:0;padding:12px 44px;cursor:pointer;min-height:48px}
 .big:focus-visible,.btn:focus-visible{outline:2px solid #fff}
+body.gp #pad .btn{display:none!important}body.gp #stick{display:none!important}
+body.gp .ov button:focus{outline:2px solid #fff;outline-offset:3px}
 #load{font-size:14px;color:var(--dim);margin-top:14px}
 #help{font-size:13px;color:#a99d86;margin-top:18px;line-height:1.6}
 #shop,#pause{display:none;background:#000b}
@@ -106,7 +108,7 @@ canvas{display:block}
     </div>
     <button class="big" id="start" disabled>Loading…</button>
     <div id="load">Loading the world…</div>
-    <div id="help">Touch: left thumb moves, right thumb turns the camera, buttons fight.<br>Keyboard: WASD move · arrows or drag turn · J attack · K heavy · 1 and 2 skills · Space roll · L guard · F flask · Q lock · E talk<br>Skills spend focus (the blue bar); it refills over time and when your blows land.</div>
+    <div id="help">Touch: left thumb moves, right thumb turns the camera, buttons fight.<br>Keyboard: WASD move · arrows or drag turn · J attack · K heavy · 1 and 2 skills · Space roll · L guard · F flask · Q lock · E talk<br>Controller: left stick move · right stick camera · R1 attack · R2 heavy · L2 and Y/△ skills · B/○ roll · L1 guard · X/□ flask · R3 lock · A/✕ talk<br>Skills spend focus (the blue bar); it refills over time and when your blows land.</div>
   </div>
 </div>
 
@@ -628,6 +630,31 @@ function layoutPad(){const W=innerWidth,H=innerHeight,sb=Math.max(14,parseFloat(
  for(const[id,[r,b,sz]]of Object.entries(pos)){const el=$(id);el.style.width=el.style.height=sz*Math.max(.8,s)+'px';el.style.right=(r*Math.max(.8,s)-sz*Math.max(.8,s)/2+8)+'px';el.style.bottom=(b*Math.max(.8,s)-sz*Math.max(.8,s)/2+sb)+'px'}
  $('bI').style.bottom=(H*.3)+'px';$('menuBtn').style.right='14px';$('menuBtn').style.top=(48)+'px'}
 
+/* ---------- gamepad: Xbox, PlayStation and other controllers in the browser's "standard" layout ----------
+   Souls-style layout: R1 attack, R2 heavy, L1 guard (hold), L2 skill 1, Y/△ skill 2, B/○ roll, X/□ flask, A/✕ talk, R3 lock on, Start pause.
+   In menus the D-pad moves between buttons, A/✕ chooses, B/○ backs out. */
+const GP={on:false,mx:0,my:0,rx:0,ry:0,guard:false,prev:[],pad:null,blocked:false,seen:false};
+const GPMAP={5:'attack',7:'heavy',1:'roll',2:'flask',6:'s1',3:'s2',0:'interact',10:'lock',11:'lock',9:'pause'};
+const dz=v=>Math.abs(v)<.18?0:(v-Math.sign(v)*.18)/.82;
+function pollPad(){let pads=[];try{pads=navigator.getGamepads?[...navigator.getGamepads()]:[]}catch(e){if(!GP.blocked){GP.blocked=true;console.warn('Gamepad access is blocked here',e);const h=document.createElement('div');h.textContent='This viewer blocks game controllers. Touch and keyboard still work.';h.style.color='#d9b46a';$('help').append(h)}return}
+ const g=pads.find(p=>p&&p.connected&&p.mapping==='standard')||pads.find(p=>p&&p.connected);GP.pad=g||null;
+ if(!g){GP.on=false;GP.mx=GP.my=GP.rx=GP.ry=0;GP.guard=false;GP.prev=[];return}
+ const b=g.buttons.map(x=>!!x&&(x.pressed||x.value>.5)),ax=g.axes;
+ GP.mx=dz(ax[0]||0);GP.my=dz(ax[1]||0);GP.rx=dz(ax[2]||0);GP.ry=dz(ax[3]||0);GP.guard=!!b[4];
+ if(!GP.on&&(b.some(Boolean)||GP.mx||GP.my)){GP.on=true;document.body.classList.add('gp');if(!GP.seen){GP.seen=true;note('Controller connected',2200)}}
+ const press=i=>b[i]&&!GP.prev[i];
+ const ov=$('title').style.display!=='none'?$('title'):shopOpen?$('shop'):paused?$('pause'):null;
+ if(ov){const btns=[...ov.querySelectorAll('button')].filter(x=>!x.disabled&&x.offsetParent);let i=btns.indexOf(document.activeElement);
+  const mv=press(12)||press(14)?-1:press(13)||press(15)?1:0;if(mv){i=i<0?0:(i+mv+btns.length)%btns.length;btns[i].focus()}
+  if(press(0)){const d=i>=0?btns[i]:ov.id==='title'?$('start'):ov.id==='pause'?$('resume'):$('shopX');if(!d.disabled)d.click()}
+  if(press(1)){if(ov.id==='pause')$('resume').click();else if(ov.id==='shop')$('shopX').click()}
+  if(press(9)){if(ov.id==='title'){if(!$('start').disabled)$('start').click()}else if(ov.id==='pause')$('resume').click()}}
+ else for(const[i,a]of Object.entries(GPMAP))if(press(+i))input.act[a]=true;
+ GP.prev=b}
+function rumble(ms,k){try{GP.on&&GP.pad?.vibrationActuator?.playEffect('dual-rumble',{duration:ms,strongMagnitude:k,weakMagnitude:Math.min(1,k*1.4)})}catch(e){}}
+addEventListener('gamepaddisconnected',()=>{GP.on=false;document.body.classList.remove('gp');note('Controller disconnected',2200)});
+addEventListener('pointerdown',()=>{if(GP.on){GP.on=false;document.body.classList.remove('gp')}},true); // touching the screen brings the touch buttons back
+
 /* ---------- camera ---------- */
 let camYaw=Math.PI,camPitch=.32;const camPos=new THREE.Vector3(),camLook=new THREE.Vector3();
 
@@ -673,12 +700,12 @@ function grassVisible(){scene.traverse(o=>{if(o.isInstancedMesh&&o.material.alph
 function dmgPlayer(n,fromX,fromZ){if(pl.dead||pl.iframe)return;
  const toAtt=Math.atan2(fromX-pl.x,fromZ-pl.z);
  if(pl.blocking&&Math.abs(angDiff(pl.face,toAtt))<1.3&&pl.st>0){pl.st-=n*1.6;SFX.clang();n*=.2;if(pl.st<0){n*=2.5;pl.st=0;setState(pl,'hurt',.5)}}
- else{SFX.hurt();shake=.25;if(!['heavy','s1','s2'].includes(pl.state.name))setState(pl,'hurt',.45)} // heavy blows and skills keep going through a hit
+ else{SFX.hurt();shake=.25;rumble(220,.7);if(!['heavy','s1','s2'].includes(pl.state.name))setState(pl,'hurt',.45)} // heavy blows and skills keep going through a hit
  pl.hp-=n;if(pl.hp<=0){pl.hp=0;die()}}
 let shake=0;
 function hurtEnemy(e,D,fromX,fromZ){if(e.dead)return;D*=save.dmg*(pl.brand>0?1.35:1);const dx=e.x-fromX,dz=e.z-fromZ;
  if(e.shieldUp&&Math.abs(angDiff(e.face,Math.atan2(-dx,-dz)))<1){D*=.3;SFX.clang()}else SFX.hit();
- e.hp-=D;shake=Math.max(shake,.12);if(pl.brand>0)burst(e.x,groundY(e.x,e.z)+1.1,e.z,.5);
+ e.hp-=D;shake=Math.max(shake,.12);rumble(70,.3);if(pl.brand>0)burst(e.x,groundY(e.x,e.z)+1.1,e.z,.5);
  if(e!==boss){e.hb.g.visible=true;if(e.hp>0&&e.state.name!=='attack'&&e.state.name!=='lunge')setState(e,'hurt',.4)}
  if(e.hp<=0)kill(e)}
 function swingHits(range,arc,dmg){for(const e of targets()){if(pl.hitList.has(e))continue;const dx=e.x-pl.x,dz=e.z-pl.z,d=Math.hypot(dx,dz)-(e.r||.5);if(d>range)continue;
@@ -719,14 +746,14 @@ function idleWorld(dt){ // NPCs and title-screen hero keep breathing
 
 /* ---------- update ---------- */
 const clock=new THREE.Clock();let T=0;
-function update(dt){T+=dt;windU.uTime.value=T;
+function update(dt){T+=dt;windU.uTime.value=T;pollPad();
  if(input.act.pause){input.act.pause=false;if(playing){paused=!paused;$('pause').style.display=paused?'grid':'none'}}
  if(paused||shopOpen){input.act={};return}
  updateFX(dt);
  // camera input
  const kx=(keys.KeyD?1:0)-(keys.KeyA?1:0),ky=(keys.KeyS?1:0)-(keys.KeyW?1:0);
- let mx=input.mx+kx,my=input.my+ky;const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
- camYaw-=input.camDX*.006+((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*2.2;camPitch=clamp(camPitch+input.camDY*.004+((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0))*dt*1.5,-.15,1.1);input.camDX=input.camDY=0;
+ let mx=input.mx+kx+GP.mx,my=input.my+ky+GP.my;const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
+ camYaw-=GP.rx*dt*2.8;camPitch=clamp(camPitch+GP.ry*dt*1.8,-.15,1.1);camYaw-=input.camDX*.006+((keys.ArrowRight?1:0)-(keys.ArrowLeft?1:0))*dt*2.2;camPitch=clamp(camPitch+input.camDY*.004+((keys.ArrowDown?1:0)-(keys.ArrowUp?1:0))*dt*1.5,-.15,1.1);input.camDX=input.camDY=0;
  const act=input.act;input.act={};
  idleWorld(dt);
  if(!playing||!hero)return;
@@ -738,8 +765,8 @@ function update(dt){T+=dt;windU.uTime.value=T;
  const fx=-Math.sin(camYaw),fz=-Math.cos(camYaw);
  const wx=fx*-my+(-fz)*mx,wz=fz*-my+fx*mx; // forward*(-my) + right*(mx), right=(-fz,fx)
  const moving=Math.hypot(wx,wz)>.12;
- pl.blocking=(holdBtns.bB||keys.KeyL)&&!busy()&&pl.st>0;
- const it=nearestInteract();const bI=$('bI');if(it){bI.textContent=it.label;bI.style.display=isTouch?'block':'none';if(!isTouch)note('E · '+it.label,600)}else bI.style.display='none';
+ pl.blocking=(holdBtns.bB||keys.KeyL||GP.guard)&&!busy()&&pl.st>0;
+ const it=nearestInteract();const bI=$('bI');if(it){bI.textContent=it.label;bI.style.display=isTouch&&!GP.on?'block':'none';if(GP.on)note('A · '+it.label,600);else if(!isTouch)note('E · '+it.label,600)}else bI.style.display='none';
  if(act.interact&&it&&!busy()){interact(it)}
  if(act.lock){if(pl.lock)pl.lock=null;else{let best=null,bd=22;for(const e of targets()){const d=Math.hypot(e.x-pl.x,e.z-pl.z);if(d<bd){bd=d;best=e}}pl.lock=best}}
  if(pl.lock&&(pl.lock.dead||Math.hypot(pl.lock.x-pl.x,pl.lock.z-pl.z)>28))pl.lock=null;
@@ -842,13 +869,13 @@ function updateBoss(dt){const b=boss,s=b.state,a=b.a;s.t+=dt;s.p=s.dur?s.t/s.dur
    const dur={slam:1.6/sp2,sweep:1.2/sp2,thrust:2/sp2,burst:2}[pick];setState(b,pick,dur);b.hitDone=false;b.cd=(b.phase===2?.7:1.3)+Math.random()*.8}}
  const S=b.state,p=S.p,nm=S.name;
  if(nm==='slam'){if(p<.5)b.face+=angDiff(b.face,toP)*Math.min(1,dt*2.5);
-  if(!b.hitDone&&p>.66){b.hitDone=true;SFX.boom();shake=.4;const hx=b.x+Math.sin(b.face)*3.2,hz=b.z+Math.cos(b.face)*3.2;ring(hx,groundY(hx,hz)+.08,hz,2.6,EMBER,.6);burst(hx,groundY(hx,hz)+.3,hz,1.2);
+  if(!b.hitDone&&p>.66){b.hitDone=true;SFX.boom();shake=.4;rumble(300,.5);const hx=b.x+Math.sin(b.face)*3.2,hz=b.z+Math.cos(b.face)*3.2;ring(hx,groundY(hx,hz)+.08,hz,2.6,EMBER,.6);burst(hx,groundY(hx,hz)+.3,hz,1.2);
    if(Math.hypot(pl.x-hx,pl.z-hz)<2.6)dmgPlayer(42,b.x,b.z)}}
  if(nm==='sweep'){if(p<.25)b.face+=angDiff(b.face,toP)*Math.min(1,dt*3);if(!b.hitDone&&p>.36){b.hitDone=true;SFX.heavy();if(d<4.8&&Math.abs(angDiff(b.face,toP))<1.5)dmgPlayer(30,b.x,b.z)}}
  if(nm==='thrust'){if(p<.28)b.face+=angDiff(b.face,toP)*Math.min(1,dt*4);if(p>.28&&p<.6&&d>1.6){b.x+=Math.sin(b.face)*9*dt;b.z+=Math.cos(b.face)*9*dt}
   if(!b.hitDone&&p>.5){b.hitDone=true;SFX.boom();shake=.3;ring(b.x+Math.sin(b.face)*2,groundY(b.x,b.z)+.08,b.z+Math.cos(b.face)*2,2.4,EMBER,.5);if(d<3&&Math.abs(angDiff(b.face,toP))<.9)dmgPlayer(34,b.x,b.z)}}
  if(nm==='burst'){shock.position.set(b.x,groundY(b.x,b.z)+.1,b.z);const r=p<.55?6*p/.55:6;shock.scale.setScalar(r);shock.material.opacity=p<.55?.25+p:Math.max(0,1-(p-.55)*3);
-  if(!b.hitDone&&p>.55){b.hitDone=true;SFX.boom();shake=.45;burst(b.x,groundY(b.x,b.z)+1,b.z,2);if(d<6.3)dmgPlayer(34,b.x,b.z)}}
+  if(!b.hitDone&&p>.55){b.hitDone=true;SFX.boom();shake=.45;rumble(400,.8);burst(b.x,groundY(b.x,b.z)+1,b.z,2);if(d<6.3)dmgPlayer(34,b.x,b.z)}}
  if(nm==='roar'){shake=.15}
  if(b.phase===2&&Math.random()<.5){const h=handPos(a);glow(h.x,h.y,h.z,EMBER2,.5,.6,[0,1.2,0],.4)}
  const ad=Math.hypot(b.x-ARENA.x,b.z-ARENA.z);if(ad>ARENA.r-2){b.x=ARENA.x+(b.x-ARENA.x)/ad*(ARENA.r-2);b.z=ARENA.z+(b.z-ARENA.z)/ad*(ARENA.r-2)}

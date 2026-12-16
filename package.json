@@ -6,7 +6,8 @@
     "serve": "python3 -m http.server 8765",
     "test": "node tools/test/gameplay.test.js",
     "shots": "node tools/test/screenshots.js",
-    "perf": "node tools/test/perf.js"
+    "perf": "node tools/test/perf.js",
+    "test:gamepad": "node tools/test/gamepad.test.js"
   },
   "devDependencies": {
     "@gltf-transform/core": "^4.5.1",
