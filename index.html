@@ -44,7 +44,9 @@ canvas{display:block}
 #cls{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:0 auto 18px;max-width:600px}
 .cl{flex:1 1 220px;text-align:left;background:#120e0ad9;border:1px solid #d9b46a44;color:var(--ink);padding:10px 14px;cursor:pointer;font:15px/1.35 "Alegreya Sans",sans-serif;min-height:44px}
 .cl b{display:block;font:400 20px "IM Fell English SC",serif;color:#ecdcb0}.cl small{color:#b9ad95}
-.cl[aria-checked=true]{border-color:var(--gold);background:#2a1f12e6;box-shadow:0 0 0 1px var(--gold)}
+.cl[aria-checked=true],.look[aria-checked=true]{border-color:var(--gold);background:#2a1f12e6;box-shadow:0 0 0 1px var(--gold)}
+#looks{display:none;gap:8px;justify-content:center;flex-wrap:wrap;margin:-8px auto 16px;max-width:600px;align-items:center}#looks span{color:#b9ad95;font-size:14px}
+.look{background:#120e0ad9;border:1px solid #d9b46a44;color:var(--ink);padding:6px 14px;min-height:44px;cursor:pointer;font:15px "Alegreya Sans",sans-serif}
 #bI{width:auto;height:46px;border-radius:23px;padding:0 20px;left:50%;transform:translateX(-50%);display:none;font-size:15px;border-color:var(--gold)}
 #menuBtn{position:absolute;width:44px;height:44px;border-radius:50%;border:1px solid #ffffff33;background:#0007;color:var(--ink);font-size:18px;pointer-events:auto}
 /* overlays */
@@ -106,6 +108,7 @@ body.gp .ov button:focus{outline:2px solid #fff;outline-offset:3px}
      <button class="cl" data-c="vanguard" role="radio" aria-checked="false"><b>Vanguard</b><small>Greatsword. Chain light cuts, land a heavy overhead blow.<br>Skills: Whirling Cleave · Ember Brand</small></button>
      <button class="cl" data-c="witch" role="radio" aria-checked="false"><b>Ashen Witch</b><small>Fights at range with ember bolts that follow your target.<br>Skills: Gravebloom · Cinder Lance</small></button>
     </div>
+    <div id="looks" role="radiogroup" aria-label="Choose your appearance"><span>Appearance</span><button class="look" data-l="" role="radio" aria-checked="true">Default</button></div>
     <button class="big" id="start" disabled>Loading…</button>
     <div id="load">Loading the world…</div>
     <div id="help">Touch: left thumb moves, right thumb turns the camera, buttons fight.<br>Keyboard: WASD move · arrows or drag turn · J attack · K heavy · 1 and 2 skills · Space roll · L guard · F flask · Q lock · E talk<br>PS5 controller: left stick move · right stick camera · R1 attack · R2 heavy · L2 and △ skills · ○ roll · L1 guard · □ flask · R3 lock · ✕ talk · Options pause<br>Skills spend focus (the blue bar); it refills over time and when your blows land.</div>
@@ -442,7 +445,7 @@ const BASE={witch:.9};
 const DESAT={vanguard:.3,witch:.25,knight:.3,warden:.15,ravager:.2,isolde:.3,odric:.3,calder:.35,wren:.3,varn:.25};
 // name: [source clip, start s, end s]  (windows picked from filmstrips of each clip)
 const CL={
- gs_idle:['Great_Sword_Idle'],gs_walk:['Great_Sword_Walk'],run:['Standard_Run'],walk:['Walking'],
+ gs_idle:['Great_Sword_Idle'],gs_walk:['Great_Sword_Walk'],gs_strafe:['Great_Sword_Strafe'],run:['Standard_Run'],walk:['Walking'],
  tc1:['Two_Hand_Sword_Combo',0,.95],tc2:['Two_Hand_Sword_Combo',.9,1.85],tc3:['Two_Hand_Sword_Combo',1.85,3.1],gs_heavy:['Stable_Sword_Outward_Slash',.2,1.6],gs_slash1:['Great_Sword_Slash',0,1.3],
  gs_spin:['Great_Sword_High_Spin_Attack',0,1.83],gs_power:['Great_Sword_Power_Up',0,1.6],
  roll:['Running_Dive_Roll',.05,1.5],block:['Blocking',.45,.55],heal:['Drinking',4.3,6.3],hurt:['Hit_Reaction',.3,1.3],gs_death:['Two_Handed_Sword_Death',0,2.1],
@@ -478,7 +481,15 @@ async function loadCharacters(){
    for(const m of ms){if(!m.metalnessMap)m.metalness=Math.min(m.metalness,.25);m.envMapIntensity=.9;if(m.map)m.map.anisotropy=4;
     // pull the stock textures' saturated colours toward the world's muted palette
     m.onBeforeCompile=sh=>{sh.fragmentShader=sh.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\n{float l=dot(diffuseColor.rgb,vec3(.299,.587,.114));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(l)*vec3(1.02,.98,.92),'+k.toFixed(2)+');}')};m.customProgramCacheKey=()=>'desat'+k}}});
-  MODELS[n]={scene:s,hipK:hips.position.y/1.043,height:top.getWorldPosition(v).y+.08};tick()}))}
+  MODELS[n]={scene:s,hipK:hips.position.y/1.043,height:top.getWorldPosition(v).y+.08};tick()}));
+ // your own characters: pak/custom.png holds rigged models made from your pictures (tools/photo2char) and custom.json naming them
+ try{const pk=await unpack('pak/custom.png');const list=JSON.parse(new TextDecoder().decode(pk['custom.json']));
+  for(const c of list){const g=await gltf.parseAsync(pk[c.id],'');const s=g.scene;s.updateMatrixWorld(true);
+   s.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;o.material.envMapIntensity=.9;o.material.color.setRGB(.54,.51,.47);/* a touch darker and warmer so photo textures sit in the dusk light */if(o.material.map)o.material.map.anisotropy=4}});
+   const hips=s.getObjectByName('mixamorigHips'),top=s.getObjectByName('mixamorigHeadTop_End');
+   MODELS['c_'+c.id]={scene:s,hipK:hips.position.y/1.043,height:top.getWorldPosition(new THREE.Vector3()).y+.08,custom:c};CUSTOM.push(c)}}
+ catch(e){/* no custom characters packed */}}
+const CUSTOM=[];
 function makeActor(key,scale=1){const src=MODELS[key];const root=SU.clone(src.scene);scale*=BASE[key]||1;root.scale.setScalar(scale);
  const a={key,root,mixer:new THREE.AnimationMixer(root),acts:{},cur:null,curName:'',ref:null,height:src.height*scale,hand:root.getObjectByName('mixamorigRightHand'),lhand:root.getObjectByName('mixamorigLeftHand')};
  scene.add(root);return a}
@@ -504,7 +515,10 @@ const CLASSES={
   s1:{name:'Gravebloom',clip:'m_bloom',dur:1.75,fp:35,at:.55,dmg:58,radius:3.4,heavyHit:true},
   s2:{name:'Cinder Lance',clip:'m_lance',dur:1.35,fp:30,at:.66,dmg:46,len:15,heavyHit:true}}};
 let CLS=CLASSES.vanguard,hero=null;
-function setClass(id){CLS=CLASSES[id]||CLASSES.vanguard;if(hero){scene.remove(hero.root);hero.mixer.stopAllAction()}hero=makeActor(CLS.model);
+function setClass(id){CLS=CLASSES[id]||CLASSES.vanguard;if(hero){scene.remove(hero.root);hero.mixer.stopAllAction()}
+ const look=save.look&&MODELS['c_'+save.look]?'c_'+save.look:CLS.model;hero=makeActor(look);
+ // custom bodies have no weapon of their own: give the Vanguard her greatsword
+ if(look!==CLS.model&&id!=='witch'){const w=greatsword();w.traverse(o=>{if(o.isMesh&&o.material===bladeMat)o.material=M.steel});hero.hand.add(w);w.position.set(...SWORD.p);w.rotation.set(...SWORD.r)}
  $('bS1').textContent=CLS.s1.name;$('bS2').textContent=CLS.s2.name}
 const pl={x:0,z:0,y:0,vy:0,face:0,hp:100,st:100,fp:100,flask:3,state:{name:'idle',p:0,t:0,dur:0},dead:false,iframe:false,hitList:new Set(),lock:null,regenDelay:0,blocking:false,combo:0,lastAtk:-9,brand:0,buf:null};
 
@@ -548,8 +562,8 @@ const ENEMY_DEFS=[
  ...[[34,72],[38,76],[30,78]].map(([x,z])=>({type:'ravager',x,z,model:'ravager'})),
  ...[[-1,140],[3,128]].map(([x,z])=>({type:'knight',x,z,model:'knight'})),
 ];
-const ESET={hollow:{idle:'z_idle',move:'walk',rate:1.25,attack:['z_atk1','z_atk2','z_atk3'],hit:[[.39,.61],[.37,.63],[.41,.6]],hurt:'hurt',dead:'z_death'},
- knight:{idle:'ss_idle',move:'ss_walk',rate:1.5,attack:['ss_slash','ss_slash'],hit:[[.24,.42],[.24,.42]],hurt:'ss_hurt',dead:'ss_death',guard:'ss_guard'},
+const ESET={hollow:{idle:'z_idle',move:'walk',strafe:'gs_strafe',rate:1.25,attack:['z_atk1','z_atk2','z_atk3'],hit:[[.39,.61],[.37,.63],[.41,.6]],hurt:'hurt',dead:'z_death'},
+ knight:{idle:'ss_idle',move:'ss_walk',strafe:'gs_strafe',rate:1.5,attack:['ss_slash','ss_slash'],hit:[[.24,.42],[.24,.42]],hurt:'ss_hurt',dead:'ss_death',guard:'ss_guard'},
  ravager:{idle:'mu_idle',move:'mu_run',rate:5.5,attack:['mu_atk'],hit:[[.6,.86]],hurt:'hurt',dead:'mu_death'}};
 const enemies=[];
 function hbar(){const g=new THREE.Group();const bg=new THREE.Mesh(new THREE.PlaneGeometry(.9,.08),new THREE.MeshBasicMaterial({color:'#000',transparent:true,opacity:.6,depthTest:false}));
@@ -560,7 +574,8 @@ function spawnEnemy(d){let stats;
  if(d.type==='ravager')stats={hp:75,dmg:19,speed:6.4,range:5,dur:1.5,aggro:18,embers:45,r:.55,poise:22,combo:1};
  else if(d.type==='knight')stats={hp:180,dmg:26,speed:2.7,range:2.2,dur:1.05,aggro:15,embers:90,r:.5,poise:50,combo:2};
  else stats={hp:70,dmg:17,speed:2.2,range:1.9,dur:.8,aggro:13,embers:40,r:.45,poise:0,combo:3};
- const pool=actorPool[d.model]||(actorPool[d.model]=[]);const a=pool.pop()||makeActor(d.model);a.root.visible=true;a.ref=null;a.curName='';a.mixer.stopAllAction();a.cur=null;
+ const pool=actorPool[d.model]||(actorPool[d.model]=[]);const a=pool.pop()||makeActor(d.model);
+ if(d.type==='hollow'&&!a.blade){const w=greatsword();w.scale.setScalar(.55);w.traverse(o=>{if(o.isMesh&&o.material===bladeMat)o.material=M.darkSteel});a.hand.add(w);w.position.set(...SWORD.p);w.rotation.set(...SWORD.r);a.blade=w}a.root.visible=true;a.ref=null;a.curName='';a.mixer.stopAllAction();a.cur=null;
  const e={...d,a,...stats,max:stats.hp,kx:0,kz:0,pd:0,strafe:Math.random()<.5?1:-1,state:{name:'idle',p:0,t:0,dur:0,speed:0},face:Math.random()*6,cd:1+Math.random(),dead:false,hb:hbar(),hit:false};
  enemies.push(e);return e}
 function resetEnemies(){for(const e of enemies){e.a.root.visible=false;(actorPool[e.model]||(actorPool[e.model]=[])).push(e.a);scene.remove(e.hb.g)}enemies.length=0;ENEMY_DEFS.forEach(spawnEnemy)}
@@ -726,7 +741,7 @@ $('shopX').onclick=()=>{shopOpen=false;$('shop').style.display='none'};
 $('resume').onclick=()=>{paused=false;$('pause').style.display='none'};
 $('qual').onclick=()=>{quality=quality==='High'?'Medium':quality==='Medium'?'Low':'High';applyQuality();renderer.shadowMap.enabled=quality!=='Low';sun.castShadow=quality!=='Low';grassVisible()};
 $('vol').onclick=()=>{voiceOn=!voiceOn;$('vol').textContent=voiceOn?'On':'Off';if(!voiceOn)stopVoice()};
-$('reset').onclick=()=>{const c=save.cls;save=structuredClone(DEF);save.cls=c;persist();lantern.visible=true;boss.dead=false;updateDrop();respawn();paused=false;$('pause').style.display='none'};
+$('reset').onclick=()=>{const c=save.cls,l=save.look;save=structuredClone(DEF);save.cls=c;save.look=l;persist();lantern.visible=true;boss.dead=false;updateDrop();respawn();paused=false;$('pause').style.display='none'};
 function grassVisible(){scene.traverse(o=>{if(o.isInstancedMesh&&o.material.alphaTest)o.visible=quality!=='Low'})}
 
 /* ---------- combat helpers ---------- */
@@ -880,8 +895,9 @@ function updateEnemy(e,dt){const s=e.state,A=ESET[e.type],a=e.a;s.t+=dt;s.p=s.du
  e.shieldUp=e.type==='knight'&&e.state.name==='idle'&&alert&&d<4;
  if(e.state.name==='idle'){if(alert){e.face+=angDiff(e.face,toP)*Math.min(1,dt*6);
    if(pl.state.name==='heal'&&d<e.range+4)e.cd=Math.min(e.cd,0); // punish drinking in reach
+   e.circ=false;
    if(e.cd>0&&d<e.range+2.5){ // waiting: circle the player instead of standing in a queue
-    const sa=e.face+e.strafe*Math.PI/2,back=d<e.range*.75?-1:0;spd=e.speed*.42;
+    const sa=e.face+e.strafe*Math.PI/2,back=d<e.range*.75?-1:0;spd=Math.min(e.speed*.6,1.7);e.circ=true;e.circA=sa;
     e.x+=(Math.sin(sa)+Math.sin(e.face)*back)*spd*dt;e.z+=(Math.cos(sa)+Math.cos(e.face)*back)*spd*dt;if(Math.random()<dt*.35)e.strafe*=-1}
    else if(d>e.range){spd=e.speed*(e.shieldUp?.5:1);e.x+=Math.sin(e.face)*spd*dt;e.z+=Math.cos(e.face)*spd*dt}
    else{setState(e,e.type==='ravager'?'lunge':'attack',e.dur);e.hit=false;e.ci=0;
@@ -900,8 +916,11 @@ function updateEnemy(e,dt){const s=e.state,A=ESET[e.type],a=e.a;s.t+=dt;s.p=s.du
  // knockback from the player's hits, and poise slowly recovering
  e.x+=e.kx*dt;e.z+=e.kz*dt;const kd=Math.exp(-dt*7);e.kx*=kd;e.kz*=kd;e.pd=Math.max(0,e.pd-dt*12);
  for(const c of colliders){const ddx=e.x-c.x,ddz=e.z-c.z,dd=Math.hypot(ddx,ddz),m=c.r+e.r;if(dd<m&&dd>1e-4){e.x=c.x+ddx/dd*m;e.z=c.z+ddz/dd*m}}
- S.speed=spd;a.root.position.set(e.x,groundY(e.x,e.z),e.z);a.root.rotation.y=e.face;
- if(S.name==='idle'){if(e.shieldUp&&A.guard&&spd<.1)drive(a,S,A.guard,{fade:.2});else if(spd>.1){drive(a,S,A.move,{fade:.2});a.cur.timeScale=clamp(spd/A.rate,.6,1.6)}else drive(a,S,A.idle,{fade:.25})}
+ S.speed=spd;a.root.position.set(e.x,groundY(e.x,e.z),e.z);
+ // humanoids side-step while circling; the ravager prowls, so it turns its body the way it moves
+ const vis=e.circ&&S.name==='idle'&&!A.strafe?e.circA:e.face;e.vis=(e.vis??vis)+angDiff(e.vis??vis,vis)*Math.min(1,dt*8);a.root.rotation.y=e.vis;
+ if(S.name==='idle'){if(e.circ&&A.strafe){drive(a,S,A.strafe,{fade:.2});a.cur.timeScale=clamp(spd/3.2,.35,1)*-e.strafe}
+  else if(e.shieldUp&&A.guard&&spd<.1)drive(a,S,A.guard,{fade:.2});else if(spd>.1){drive(a,S,A.move,{fade:.2});a.cur.timeScale=clamp(spd/A.rate,.6,1.6)}else drive(a,S,A.idle,{fade:.25})}
  else if(S.name==='attack'||S.name==='lunge')drive(a,S,A.attack[(e.ci||0)%A.attack.length],{loop:false,dur:S.dur,fade:.1});
  else if(S.name==='hurt')drive(a,S,A.hurt,{loop:false,dur:.55,fade:.06});
  a.mixer.update(dt);
@@ -973,18 +992,22 @@ loadCharacters().then(()=>{
  for(const n of NPCS){n.a=makeActor(n.model);n.a.root.position.set(n.x,terrainH(n.x,n.z),n.z);n.a.root.rotation.y=n.face;play(n.a,n.clip).time=Math.random()*3}
  boss.a=makeActor('warden',1.5);boss.a.root.add(bossLight);bossLight.position.y=2;
  const sw=greatsword();boss.a.hand.add(sw);boss.sword=sw;sw.position.set(...SWORD.p);sw.rotation.set(...SWORD.r);
- setClass(save.cls||'vanguard');respawn();manager.itemEnd('characters')
+ buildLooks();setClass(save.cls||'vanguard');respawn();manager.itemEnd('characters')
 }).catch(e=>{console.error(e);manager.itemError('characters');$('load').textContent='The characters failed to load ('+e.message+'). Reload to try again.'});
 for(const b of BEACONS){const g=greatsword();g.traverse(o=>{if(o.isMesh&&o.material===bladeMat)o.material=M.steel});g.rotation.set(Math.PI,0,.12);g.position.set(b.x,b.y+2.1,b.z);g.scale.setScalar(.85);scene.add(g)}
 requestAnimationFrame(frame);
 const sb=$('start');const ready=()=>{if(!hero)return;sb.disabled=false;sb.textContent=save.talked.intro?'Continue':'Rise';$('load').textContent=''};if(loaded)ready();else window.__onLoaded=ready;
-const pickCls=c=>{save.cls=c;persist();for(const b of document.querySelectorAll('.cl'))b.setAttribute('aria-checked',b.dataset.c===c);if(hero&&hero.key!==CLASSES[c].model)setClass(c)};
+const pickCls=c=>{const changed=save.cls!==c;save.cls=c;persist();for(const b of document.querySelectorAll('.cl'))b.setAttribute('aria-checked',b.dataset.c===c);if(hero&&(changed||hero.key!==(save.look?'c_'+save.look:CLASSES[c].model)))setClass(c)};
+const pickLook=l=>{save.look=l||null;persist();for(const b of document.querySelectorAll('.look'))b.setAttribute('aria-checked',b.dataset.l===(l||''));if(hero)setClass(save.cls||'vanguard')};
+function buildLooks(){if(!CUSTOM.length)return;const box=$('looks');box.style.display='flex';
+ for(const c of CUSTOM){const b=document.createElement('button');b.className='look';b.dataset.l=c.id;b.setAttribute('role','radio');b.textContent=c.name||c.id;box.append(b)}
+ for(const b of box.querySelectorAll('.look'))b.onclick=()=>pickLook(b.dataset.l);if(save.look&&!CUSTOM.some(c=>c.id===save.look))save.look=null;pickLook(save.look)}
 for(const b of document.querySelectorAll('.cl'))b.onclick=()=>pickCls(b.dataset.c);
 pickCls(save.cls||'vanguard');
 sb.onclick=()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume();$('title').style.display='none';$('hud').style.display='block';$('pad').style.display='block';if(!isTouch)for(const id of['bA','bH','bR','bB','bF','bL','bS1','bS2'])$(id).style.display='none';
  playing=true;camYaw=Math.PI+pl.face;if(!save.talked.intro){save.talked.intro=1;persist();setTimeout(()=>say('intro'),500)}
  try{if(isTouch&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
-window.__game={act:k=>input.act[k]=true,pl,enemies,boss,NPCS,get hero(){return hero},FX,setClass,get save(){return save},camera,renderer,step:n=>{for(let i=0;i<n;i++)update(1/30)},setCam:(f,p)=>{camYaw=Math.PI+f;camPitch=p}};
+window.__game={act:k=>input.act[k]=true,MODELS,pl,enemies,boss,NPCS,get hero(){return hero},FX,setClass,get save(){return save},camera,renderer,step:n=>{for(let i=0;i<n;i++)update(1/30)},setCam:(f,p)=>{camYaw=Math.PI+f;camPitch=p}};
 }
 </script>
 </body>

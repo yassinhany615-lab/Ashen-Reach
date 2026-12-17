@@ -36,9 +36,27 @@ Characters and animations are from [Adobe Mixamo](https://www.mixamo.com). Adobe
 2. `npm install`, then `node tools/build-models.mjs <clip names>`, writing `mdl/`.
 3. Pack: `node tools/pack-png.mjs pak/anim.png mdl/anim/*.glb`, and `node tools/pack-png.mjs pak/<name>.png mdl/<name>.glb` for each character.
 
+## Your own characters from pictures (tools/photo2char)
+
+You can turn a picture of a character you made into a playable body. It shows up under **Appearance** on the title screen and works with both classes (Vanguard gets a greatsword, the Witch casts as usual).
+
+1. Put the picture in `custom/` and add an entry to `custom/characters.json`:
+   `{"id":"mira","name":"Mira","image":"mira.png","height":1.72}` (height in metres).
+2. Once per machine: `bash tools/photo2char/setup.sh` (installs TripoSR, PyTorch for CPU and a few Python packages into `~/.photo2char`; needs Linux with apt; about 3 GB).
+3. `bash tools/photo2char/build.sh` (or `build.sh mira` for one). About 1–2 minutes per character on a 4-core CPU. It writes `pak/custom.png`, which the game loads.
+
+How it works: TripoSR rebuilds a textured 3D mesh from the single picture; `prep.py` cleans it, fixes the colours and projects the picture back onto the front for sharpness; `rig.mjs` fits it to the Mixamo skeleton the stock characters use and skins it automatically, so every existing animation plays on it.
+
+**Best input:** full body, facing the camera, arms out (T-pose) or slightly down, plain light background, nothing cropped. A character sheet front view is ideal.
+
+**Honest limits:** the back and sides are guessed by the model, so they are blurrier than the front; faces and hands are rough at gameplay distance and worse up close; fingers do not bend separately; long cloaks and skirts move as one sheet with the hips; very loose poses (arms at the sides, crossed legs) rig badly. It is good enough for a recognisable silhouette, outfit and colours, not for close-up cutscenes.
+
+`custom/sellsword.png` is an example image made for this repository.
+
 ## Credits
 - Engine: [three.js](https://threejs.org) (MIT)
 - Textures and sky: [Poly Haven](https://polyhaven.com) (CC0)
 - Characters and motion capture: Adobe Mixamo
 - Voices: ElevenLabs
 - Fonts: IM Fell English SC, Alegreya Sans (Google Fonts, OFL)
+- Picture-to-3D: [TripoSR](https://github.com/VAST-AI-Research/TripoSR) by Tripo AI and Stability AI (MIT)
