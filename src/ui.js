@@ -21,12 +21,15 @@ export function applySettings(){view.quality=settings.quality;applyQuality();ren
 /* ---------- notes, toasts, region titles ---------- */
 let noteT=0,toastT=0,titleT=0;
 G.hooks.note=(t,ms=2600)=>{const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeout(noteT);noteT=setTimeout(()=>n.style.opacity=0,ms)};
-G.hooks.toast=(t,red,ms=2600)=>{const n=$('toast');n.textContent=t;n.classList.toggle('red',!!red);n.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>n.style.opacity=0,ms)};
+// centre-column items give their space back once faded, so the column doesn't keep empty gaps
+const fadeOut=(n,after)=>{n.style.opacity=0;return setTimeout(()=>{if(n.style.opacity==='0')n.innerHTML=''},after)};
+let clrT=0,clrR=0,clrB=0;
+G.hooks.toast=(t,red,ms=2600)=>{const n=$('toast');clearTimeout(clrT);n.textContent=t;n.classList.toggle('red',!!red);n.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>{clrT=fadeOut(n,900)},ms)};
 export function regionTitle(id){if(G.letterbox)return; // a boss card is showing: don't stack the region name on it
- const n=$('region');n.innerHTML=`<small>${G.save.seenRegions[id]?'':'Discovered'}</small>${esc(REGION_NAMES[id])}`;n.style.opacity=1;clearTimeout(titleT);titleT=setTimeout(()=>n.style.opacity=0,3200);
+ const n=$('region');n.innerHTML=`<small>${G.save.seenRegions[id]?'':'Discovered'}</small>${esc(REGION_NAMES[id])}`;clearTimeout(clrR);n.style.opacity=1;clearTimeout(titleT);titleT=setTimeout(()=>{clrR=fadeOut(n,1300)},3200);
  if(!G.save.seenRegions[id]){G.save.seenRegions[id]=1;persist()}}
 // boss introductions: a title card and black bars
-export function bossCard(b){const n=$('bosscard');$('region').style.opacity=0;n.innerHTML=`<small>${b.id==='oriel'?'Hidden':'Boss'}</small>${esc(b.D.name)}`;n.style.opacity=1;G.letterbox=1;setTimeout(()=>{n.style.opacity=0;G.letterbox=0},3000)}
+export function bossCard(b){const n=$('bosscard'),r=$('region');clearTimeout(titleT);r.style.opacity=0;r.innerHTML='';clearTimeout(clrB);n.innerHTML=`<small>${b.id==='oriel'?'Hidden':'Boss'}</small>${esc(b.D.name)}`;n.style.opacity=1;G.letterbox=1;setTimeout(()=>{clrB=fadeOut(n,1300);G.letterbox=0},3000)}
 
 /* ---------- HUD ---------- */
 const V=new THREE.Vector3();let lastEm=-1,lastLvl=-1;
@@ -50,7 +53,7 @@ export function updateHUD(dt){const pl=G.pl,s=G.save;if(!pl)return;
   el.querySelector('i').textContent=A.icon;el.querySelector('b').textContent=A.name;el.style.setProperty('--cd',frac);el.classList.toggle('low',!ready);
   if(btn){btn.firstChild.textContent=A.icon+' '+A.name.split(' ').pop();btn.style.setProperty('--cd',frac);btn.classList.toggle('low',!ready)}}
  // boss bar
- const b=G.activeBoss;$('boss').style.display=b&&!b.dead?'block':'none';if(b&&!b.dead){$('bossn').textContent=b.D.name;$('bhp').style.transform=`scaleX(${b.hp/b.maxHp})`;
+ const b=G.activeBoss;$('boss').style.display=b&&!b.dead?'block':'none';document.body.classList.toggle('bossOn',!!(b&&!b.dead));if(b&&!b.dead){$('bossn').textContent=b.D.name;$('bhp').style.transform=`scaleX(${b.hp/b.maxHp})`;
   b.hpGhost=b.hpGhost===undefined||b.hpGhost<b.hp?b.hp:Math.max(b.hp,b.hpGhost-b.maxHp*dt*.15);$('bhg').style.transform=`scaleX(${b.hpGhost/b.maxHp})`}
  // lock reticle
  const L=pl.lock,ret=$('lock');if(L&&!L.dead){V.set(L.x,L.y+L.h*.62,L.z).project(camera);if(V.z<1){ret.style.display='block';ret.style.transform=`translate(${(V.x*.5+.5)*view.w}px,${(-V.y*.5+.5)*view.h}px)`;ret.classList.toggle('open',L.ripT>0)}else ret.style.display='none'}else ret.style.display='none';

@@ -7,3 +7,4 @@ pak/
 *.png
 !sky_rgbe.png
 !custom/*.png
+tools/test/out/

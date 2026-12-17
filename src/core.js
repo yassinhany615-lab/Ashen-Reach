@@ -63,7 +63,11 @@ fetch('sky_rgbe.png').then(r=>{if(!r.ok)throw new Error(r.status);return r.blob(
  for(let i=0,n=W*H;i<n;i++){const e=px[(n+i)*4];const f=e?Math.pow(2,e-136):0;for(let k=0;k<3;k++)o[i*4+k]=toH(Math.min(65000,(px[i*4+k]+.5)*f));o[i*4+3]=one}
  const t=new THREE.DataTexture(o,W,H,THREE.RGBAFormat,THREE.HalfFloatType);t.colorSpace=THREE.LinearSRGBColorSpace;t.flipY=true;
  t.minFilter=t.magFilter=THREE.LinearFilter;t.generateMipmaps=false;t.mapping=THREE.EquirectangularReflectionMapping;t.needsUpdate=true;
- scene.background=t;scene.environment=pmrem.fromEquirectangular(t).texture;manager.itemEnd('sky_rgbe.png')
+ scene.environment=pmrem.fromEquirectangular(t).texture;
+ // the sun texels reach ~1e5: right for image-based lighting, but on screen bloom smears them over the whole frame.
+ // Lighting is baked above, so clamp the visible sky afterwards (the sun still glows, it no longer whites out the view).
+ const cap=40,fromH=THREE.DataUtils.fromHalfFloat;for(let i=0;i<o.length;i+=4)for(let k=0;k<3;k++){const v=fromH(o[i+k]);if(v>cap)o[i+k]=toH(cap)}
+ t.needsUpdate=true;scene.background=t;manager.itemEnd('sky_rgbe.png')
 }).catch(()=>{manager.itemError('sky_rgbe.png');manager.itemEnd('sky_rgbe.png')});
 
 /* ---------- lights and atmosphere ---------- */
