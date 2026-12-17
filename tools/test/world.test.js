@@ -29,6 +29,43 @@ const results=[];const ok=(name,cond,detail='')=>{results.push([cond?'PASS':'FAI
   ok(`${id}: enters phase two below half health`,r.phase===2);
   ok(`${id}: felled, saved and rewarded`,r.dead&&r.saved&&rewards[id](r.save));
  }
+
+ // the illusory wall: one strike opens the crypt
+ const wall=await E(async()=>{const g=window.__game,G=g.G,pl=G.pl;g.respawn();for(let i=0;i<3;i++)g.step(1/30);g.tp(-40,58.4);pl.face=0;pl.lock=null;for(let i=0;i<5;i++)g.step(1/30);
+  const before=!!G.save.opened.crypt;g.press('attack');for(let i=0;i<40;i++)g.step(1/30);return {before,after:!!G.save.opened.crypt}});
+ ok('striking the illusory wall opens the crypt',!wall.before&&wall.after);
+
+ // every pickup: stand on it, it is offered, and taking it lands in the save (none buried in rock or ground)
+ const picks=await E(async()=>{const g=window.__game,G=g.G,pl=G.pl,N=await import('/src/npcs.js'),W=await import('/src/world.js');const bad=[];
+  for(const p of W.PICKUPS){g.tp(p.x,p.z);for(let i=0;i<4;i++)g.step(1/30);const off=Math.hypot(pl.x-p.x,pl.z-p.z);const it=N.nearestInteract();
+   if(!it||it.kind!=='item'||it.it.p.id!==p.id){bad.push(`${p.id}: not offered (pushed ${off.toFixed(1)} m, got ${it?.kind||'nothing'})`);continue}
+   N.interact(it);if(!G.save.picked[p.id])bad.push(`${p.id}: not saved`)}
+  return {n:W.PICKUPS.length,bad}});
+ ok('every pickup can be reached and taken',picks.bad.length===0,picks.bad.length?picks.bad.join('; '):`${picks.n} pickups`);
+
+ // every beacon lights, sets the respawn point and rests the player
+ const bea=await E(async()=>{const g=window.__game,G=g.G,pl=G.pl,N=await import('/src/npcs.js');const bad=[];
+  for(const b of g.BEACONS){g.tp(b.x+1.2,b.z);for(let i=0;i<3;i++)g.step(1/30);pl.hp=10;const it=N.nearestInteract();
+   if(!it||it.kind!=='beacon'||it.b.id!==b.id){bad.push(b.id+': not offered');continue}N.interact(it);for(let i=0;i<5;i++)g.step(1/30);
+   if(!G.save.lit[b.id]||G.save.beacon!==b.id||pl.hp<20)bad.push(`${b.id}: lit ${!!G.save.lit[b.id]} hp ${pl.hp}`);window.__game.closePanel?.();for(let i=0;i<90&&pl.s.name!=='loco';i++)g.step(1/30)}
+  return bad});
+ ok('every beacon lights, becomes the respawn point and restores health',bea.length===0,bea.join('; '));
+
+ // enemies get tougher the further you go
+ const diff=await E(()=>{const G=window.__game.G,by={};for(const e of G.enemies){if(e.minion)continue;(by[e.region]=by[e.region]||[]).push(e.maxHp/(e.A.hp||1))}
+  const avg=k=>by[k]?by[k].reduce((a,b)=>a+b,0)/by[k].length:0;return ['hollow','bridge','crypt','keep','graves'].map(k=>[k,+avg(k).toFixed(2)])});
+ ok('enemy toughness rises region by region',diff.every((d,i)=>i===0||d[1]>=diff[i-1][1]),JSON.stringify(diff));
+
+ // the NPC threads: Wren's lantern, Calder's lesson, Varn after the Warden
+ const npc=await E(async()=>{const g=window.__game,G=g.G,pl=G.pl,N=await import('/src/npcs.js');const s=G.save;
+  const talk=id=>{const n=N.NPCS.find(x=>x.id===id);g.tp(n.x+1.3,n.z);for(let i=0;i<3;i++)g.step(1/30);const it=N.nearestInteract();if(it?.kind==='npc'&&it.n.id===id){N.interact(it);return true}return false};
+  const out={};out.wren1=talk('wren')&&s.npc.wren===1;g.tp(-41,53);for(let i=0;i<3;i++)g.step(1/30);const it=N.nearestInteract();if(it?.kind==='item')N.interact(it);out.lantern=!!s.picked.lantern;
+  talk('wren');out.wren=s.npc.wren===2&&!!s.talismans.wren;
+  delete s.arts.riposte;talk('calder');await new Promise(r=>setTimeout(r,2800));out.calder=!!s.arts.riposte;
+  talk('varn');await new Promise(r=>setTimeout(r,2800));out.varn=!!s.talismans.charm;return out});
+ ok("Wren's quest: ask, find the lantern, get her ring",npc.wren1&&npc.lantern&&npc.wren,JSON.stringify(npc));
+ ok('Ser Calder teaches Riposte Stance',npc.calder);
+ ok('Varn rewards you once the Warden is dead',npc.varn);
  console.log(results.map(r=>r.join('  ')).join('\n'));
  const real=errors.filter(e=>!/Failed to load resource/.test(e));console.log('page errors:',real.length?real.slice(0,10):'none');
  console.log(`${results.filter(r=>r[0]==='PASS').length}/${results.length} passed`);await h.close();process.exit(results.some(r=>r[0]==='FAIL')||real.length?1:0)})();
