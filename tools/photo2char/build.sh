@@ -5,6 +5,7 @@
 # Best input: one character, full body, facing the camera, arms straight out to the sides (T-pose), plain background.
 set -e
 ROOT=$(cd "$(dirname "$0")/../.." && pwd);P2C=${P2C:-$HOME/.photo2char};OUT=$ROOT/mdl/custom;mkdir -p "$OUT"
+[ -d "$ROOT/node_modules" ] || (cd "$ROOT" && npm install --no-audit --no-fund -q)
 . "$P2C/venv/bin/activate"
 cd "$ROOT"
 ONLY=$1   # optional: rebuild just this id
@@ -25,4 +26,4 @@ python - > "$OUT/files.txt" <<'PY'
 import json
 print(' '.join('mdl/custom/%s.glb'%c['id'] for c in json.load(open('custom/characters.json'))))
 PY
-node tools/pack-png.mjs pak/custom.png $(cat "$OUT/files.txt") "$OUT/custom.json"
+mkdir -p pak && node tools/pack-png.mjs pak/custom.png $(cat "$OUT/files.txt") "$OUT/custom.json"
