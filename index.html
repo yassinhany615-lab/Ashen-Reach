@@ -33,9 +33,10 @@ canvas{display:block}
 #toast.red{color:#b8251c}
 #note{position:absolute;left:50%;transform:translateX(-50%);top:max(46px,calc(env(safe-area-inset-top) + 40px));font-size:15px;background:#0009;padding:6px 14px;border-top:1px solid #d9b46a55;border-bottom:1px solid #d9b46a55;opacity:0;transition:opacity .4s;white-space:nowrap}
 /* touch controls */
-#pad{position:fixed;inset:0;display:none}
-#stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:1.5px solid #ffffff38;background:radial-gradient(#0000,#0004);display:none;pointer-events:none}
-#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#e8dcc233;border:1.5px solid #ffffff66}
+#pad{position:fixed;inset:0;display:none;pointer-events:none}
+#stick{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:2px solid #e9d8a6aa;background:radial-gradient(#120e0a55,#120e0aaa);box-shadow:0 0 0 1px #0006;display:none;pointer-events:none;transition:opacity .2s}
+#stick.rest{opacity:.7}
+#knob{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:#e9d8a6cc;border:2px solid #fff9;box-shadow:0 1px 4px #000a}
 .btn{position:absolute;border-radius:50%;border:1.5px solid #e9d8a677;background:#120e0acc;color:var(--ink);font:500 13px "Alegreya Sans",sans-serif;display:grid;place-items:center;text-align:center;line-height:1.05;touch-action:none;pointer-events:auto}
 .btn.on{background:#d9b46a55}
 #bA{width:84px;height:84px;font-size:15px}
@@ -660,12 +661,16 @@ addEventListener('keydown',e=>{keys[e.code]=true;const m={KeyJ:'attack',KeyK:'he
 addEventListener('keyup',e=>keys[e.code]=false);
 // pointer: left half joystick, right half camera
 const stick=$('stick'),knob=$('knob');let joy=null,look=null;
+// a resting pad always shows bottom-left on touch screens; touching anywhere on the left moves it under the thumb
+function restStick(){if(!isTouch||document.body.classList.contains('gp'))return;const sl=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sal'))||0,sb=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sab'))||0;
+ stick.classList.add('rest');stick.style.display='block';stick.style.left=(sl+Math.max(84,innerWidth*.13))+'px';stick.style.top=(innerHeight-sb-Math.max(96,innerHeight*.2))+'px';knob.style.transform=''}
 canvas.addEventListener('pointerdown',e=>{if(!playing)return;
- if(e.pointerType!=='mouse'&&e.clientX<innerWidth*.45&&!joy){joy={id:e.pointerId,x:e.clientX,y:e.clientY};stick.style.display='block';stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';knob.style.transform=''}
+ if(e.pointerType!=='mouse'&&e.clientX<innerWidth*.45&&!joy){joy={id:e.pointerId,x:e.clientX,y:e.clientY};stick.classList.remove('rest');stick.style.display='block';stick.style.left=e.clientX+'px';stick.style.top=e.clientY+'px';knob.style.transform=''}
  else if(!look){look={id:e.pointerId,x:e.clientX,y:e.clientY}}canvas.setPointerCapture(e.pointerId)});
 canvas.addEventListener('pointermove',e=>{if(joy&&e.pointerId===joy.id){let dx=e.clientX-joy.x,dy=e.clientY-joy.y;const l=Math.hypot(dx,dy),mx=50;if(l>mx){dx*=mx/l;dy*=mx/l}input.mx=dx/mx;input.my=dy/mx;knob.style.transform=`translate(${dx}px,${dy}px)`}
  else if(look&&e.pointerId===look.id){input.camDX+=e.clientX-look.x;input.camDY+=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY}});
-const endP=e=>{if(joy&&e.pointerId===joy.id){joy=null;input.mx=input.my=0;stick.style.display='none'}if(look&&e.pointerId===look.id)look=null};
+const endP=e=>{if(joy&&e.pointerId===joy.id){joy=null;input.mx=input.my=0;restStick()}if(look&&e.pointerId===look.id)look=null};
+addEventListener('resize',()=>{if(!joy)restStick()});
 canvas.addEventListener('pointerup',endP);canvas.addEventListener('pointercancel',endP);
 const holdBtns={bB:false};
 for(const[id,act]of[['bA','attack'],['bH','heavy'],['bR','roll'],['bF','flask'],['bL','lock'],['bI','interact'],['bS1','s1'],['bS2','s2']]){const b=$(id);
@@ -701,7 +706,7 @@ function pollPad(){let pads=[];try{pads=navigator.getGamepads?[...navigator.getG
  GP.prev=b}
 function rumble(ms,k){try{GP.on&&GP.pad?.vibrationActuator?.playEffect('dual-rumble',{duration:ms,strongMagnitude:k,weakMagnitude:Math.min(1,k*1.4)})}catch(e){}}
 addEventListener('gamepaddisconnected',()=>{GP.on=false;document.body.classList.remove('gp');note('Controller disconnected',2200)});
-addEventListener('pointerdown',()=>{if(GP.on){GP.on=false;document.body.classList.remove('gp')}},true); // touching the screen brings the touch buttons back
+addEventListener('pointerdown',()=>{if(GP.on){GP.on=false;document.body.classList.remove('gp');restStick()}},true); // touching the screen brings the touch buttons back
 
 /* ---------- camera ---------- */
 let camYaw=Math.PI,camPitch=.32;const camPos=new THREE.Vector3(),camLook=new THREE.Vector3();
@@ -1004,7 +1009,7 @@ function buildLooks(){if(!CUSTOM.length)return;const box=$('looks');box.style.di
  for(const b of box.querySelectorAll('.look'))b.onclick=()=>pickLook(b.dataset.l);if(save.look&&!CUSTOM.some(c=>c.id===save.look))save.look=null;pickLook(save.look)}
 for(const b of document.querySelectorAll('.cl'))b.onclick=()=>pickCls(b.dataset.c);
 pickCls(save.cls||'vanguard');
-sb.onclick=()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume();$('title').style.display='none';$('hud').style.display='block';$('pad').style.display='block';if(!isTouch)for(const id of['bA','bH','bR','bB','bF','bL','bS1','bS2'])$(id).style.display='none';
+sb.onclick=()=>{initAudio();if(AC&&AC.state==='suspended')AC.resume();$('title').style.display='none';$('hud').style.display='block';$('pad').style.display='block';restStick();if(!isTouch)for(const id of['bA','bH','bR','bB','bF','bL','bS1','bS2'])$(id).style.display='none';
  playing=true;camYaw=Math.PI+pl.face;if(!save.talked.intro){save.talked.intro=1;persist();setTimeout(()=>say('intro'),500)}
  try{if(isTouch&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen().catch(()=>{})}catch(e){}};
 window.__game={act:k=>input.act[k]=true,MODELS,pl,enemies,boss,NPCS,get hero(){return hero},FX,setClass,get save(){return save},camera,renderer,step:n=>{for(let i=0;i<n;i++)update(1/30)},setCam:(f,p)=>{camYaw=Math.PI+f;camPitch=p}};
