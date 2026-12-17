@@ -116,6 +116,7 @@ function frame(){requestAnimationFrame(frame);let dt=Math.min(clock.getDelta(),.
  G.T+=dt;windU.uTime.value=G.T;lavaU.uTime.value=G.T;grade.uniforms.uTime.value=G.T;
  if(G.playing&&!G.paused)step(dt);else if(!G.playing){G.cam.yaw+=dt*.04;const p=G.pl;titleCam(dt)}
  else if(G.paused&&G.pl)updateCamera(dt,null);
+ if(G.camOverride){const o=G.camOverride;camera.position.set(...o.p);camera.lookAt(...o.t)} // test hook
  // atmosphere follows the region you stand in
  const pl=G.pl;const px=pl?pl.x:2.5,pz=pl?pl.z:9;const region=pl?regionAt(px,pz):'hollow';const m=stepMood(region,dt);embMat.color.copy(m.emb);
  if(pl&&G.playing&&region!==lastRegion){if(lastRegion!==null&&region!=='bridge'||!G.save.seenRegions[region])regionTitle(region);lastRegion=region;G.region=region;

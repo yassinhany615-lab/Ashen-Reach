@@ -29,7 +29,7 @@ function material(){const m=new THREE.MeshStandardMaterial({vertexColors:true,ma
    mapN.xy*=normalScale;normal=normalize(tbn*mapN);
    normal=bumpN(normal,dot(c2.rgb,vec3(.33))*hw.z*(1.-flatR),.6,faceDirection);`)
   .replace('#include <aomap_fragment>','reflectedLight.indirectDiffuse*=mix(1.,tAO,.85);reflectedLight.directDiffuse*=mix(1.,tAO,.35);')
-  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(4.,1.15,.22)*vLava*(.65+.35*sin(uTime*1.7+vTP.x*9.+vTP.z*7.));')};
+  .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=vec3(4.,1.15,.22)*smoothstep(.42,.1,abs(vLava))*(.65+.35*sin(uTime*1.7+vTP.x*9.+vTP.z*7.));')};
  return m}
 export const terrainMat=material();
 
@@ -52,7 +52,10 @@ function chunk(x0,x1,z0,z1,step){const nx=Math.round((x1-x0)/step),nz=Math.round
   if(reg==='crypt'){tr=.55;tg=.55;tb=.58}
   col[i*3]=k*dark*tr;col[i*3+1]=k*dark*tg;col[i*3+2]=k*dark*tb;
   // lava veins in the keep plateau
-  if(kw>0){const f=fbm(x*.07+4,z*.07-2,4);lava[i]=kw*(1-sstep(.006,.02,Math.abs(f-.5)))*(1-wR)}
+  if(kw>0){const L=(a,b)=>fbm(a*.07+4,b*.07-2,4),f=L(x,z),q=.5,gr=Math.hypot(L(x+q,z)-L(x-q,z),L(x,z+q)-L(x,z-q))/(2*q);
+   // distance (in metres) to the f=.5 contour, so a vein keeps its width where the noise flattens out
+   // signed distance interpolates cleanly across triangles; the shader draws the thin vein per pixel
+   const sd=(f-.5)/Math.max(gr,.004),mk=kw*(1-wR);lava[i]=mk>.5?clamp(sd,-3,3):(sd<0?-3:3)}else lava[i]=3;
   uv.setXY(i,x/4,z/4)}
  g.setAttribute('color',new THREE.BufferAttribute(col,3));g.setAttribute('splat',new THREE.BufferAttribute(spl,3));g.setAttribute('lava',new THREE.BufferAttribute(lava,1));g.computeVertexNormals();
  const m=new THREE.Mesh(g,terrainMat);m.receiveShadow=true;scene.add(m);return m}

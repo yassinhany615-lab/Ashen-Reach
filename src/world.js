@@ -52,7 +52,8 @@ export function terrainH(x,z){
  const cd=Math.hypot(x-CRYPT.x,z-CRYPT.z);if(cd<CRYPT.r+3&&z>61){const f=1-sstep(CRYPT.r-1,CRYPT.r+2,cd);h=lerp(h,CRYPT.floor,f)}
  if(x>-43.5&&x<-36.5&&z>61&&z<68){const t=clamp((z-61.5)/6,0,1);h=lerp(terrainH0(-40,61),CRYPT.floor,t)} // the stair down
  // the chasm under the bridge
- const ch=sstep(96,101,z)*(1-sstep(119,124,z));
+ // (only east of the keep: the keep plateau and Vael's arena sit on the same latitude)
+ const ch=sstep(96,101,z)*(1-sstep(119,124,z))*sstep(-76,-66,x);
  return lerp(h,-48+fbm(x*.1,z*.1)*8,ch)}
 // base height without the special carve-outs (used to anchor ramps)
 function terrainH0(x,z){let h=(fbm(x*.018+3,z*.018+7)-.5)*18+(fbm(x*.09,z*.09,3)-.5)*2.2;let m=sstep(3.5,17,Math.abs(x-pathX(z)));return lerp(fbm(x*.3,z*.3,2)*.35,h,m)}

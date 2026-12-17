@@ -46,14 +46,16 @@ body.touch #arts{display:none}body.gp #arts{display:flex}
 #boss .bar{height:10px}#bhp{background:linear-gradient(#c13a22,#7d1a0e)}#bhg{background:#e9c9a0aa}
 html.portrait body.touch #boss{bottom:auto;top:calc(max(12px,var(--sat)) + 76px);width:calc(100vw - 28px)}
 html:not(.portrait) body.touch #boss{bottom:auto;top:max(12px,var(--sat));width:min(36vw,420px)}
-#sub{position:absolute;left:50%;transform:translateX(-50%);top:20%;width:min(86vw,640px);text-align:center;font-size:clamp(15px,2.2vw,18px);line-height:1.4;text-shadow:0 1px 3px #000,0 0 14px #000;opacity:0;transition:opacity .4s}
+#mid{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(12px,var(--sat)) + 90px);width:min(90vw,680px);display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+html.portrait #mid{top:calc(max(12px,var(--sat)) + 150px)}
+#sub{width:100%;min-height:4.6em;text-align:center;font-size:clamp(15px,2.2vw,18px);line-height:1.4;text-shadow:0 1px 3px #000,0 0 14px #000;opacity:0;transition:opacity .4s}
 #sub b{display:block;color:var(--gold);font-weight:500;font-size:.85em;margin-bottom:2px}
-#toast{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-size:clamp(30px,7vw,60px);color:#e9d8a6;text-shadow:0 0 18px #000,0 2px 4px #000;opacity:0;transition:opacity .8s;white-space:nowrap;text-align:center}
+#toast{font-size:clamp(30px,7vw,60px);color:#e9d8a6;text-shadow:0 0 18px #000,0 2px 4px #000;opacity:0;transition:opacity .8s;white-space:nowrap;text-align:center}
 #toast.red{color:#b8251c}
-#region,#bosscard{position:absolute;left:50%;top:30%;transform:translateX(-50%);text-align:center;font:clamp(24px,5vw,44px) "IM Fell English SC",serif;color:#efe0b8;text-shadow:0 0 16px #000,0 2px 4px #000;opacity:0;transition:opacity 1.2s;white-space:nowrap;
+#region,#bosscard{text-align:center;font:clamp(24px,5vw,44px) "IM Fell English SC",serif;color:#efe0b8;text-shadow:0 0 16px #000,0 2px 4px #000;opacity:0;transition:opacity 1.2s;white-space:nowrap;
  border-top:1px solid #d9b46a66;border-bottom:1px solid #d9b46a66;padding:4px 24px}
 #region small,#bosscard small{display:block;font:500 12px "Alegreya Sans";letter-spacing:.3em;text-transform:uppercase;color:var(--dim)}
-#bosscard{top:auto;bottom:22%;font-size:clamp(20px,4.4vw,40px)}
+#bosscard{position:absolute;left:50%;transform:translateX(-50%);bottom:22%;font-size:clamp(20px,4.4vw,40px)}
 #note{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(12px,var(--sat)) + 52px);font-size:15px;background:#000a;padding:6px 14px;border-top:1px solid #d9b46a55;border-bottom:1px solid #d9b46a55;opacity:0;transition:opacity .4s;width:max-content;max-width:min(92vw,560px);text-align:center}
 html.portrait #note{top:calc(max(12px,var(--sat)) + 100px)}
 #prompt{position:absolute;left:50%;bottom:24%;transform:translateX(-50%);background:#000a;padding:6px 14px;display:none;font-size:15px}
@@ -143,12 +145,11 @@ body.gp .ov button:focus{outline:2px solid #fff;outline-offset:2px}
   <div id="tr"><div>Embers <span id="em">0</span></div><div id="xp"><i id="xpi"></i></div><div id="xpn"></div></div>
   <div id="arts"><div class="art" id="art0"><kbd>1</kbd><i></i><b></b></div><div class="art" id="art1"><kbd>2</kbd><i></i><b></b></div></div>
   <div id="boss"><div id="bossn" class="fell"></div><div class="bar"><i id="bhg"></i><i id="bhp"></i></div></div>
-  <div id="sub"><b id="subn"></b><span id="subt"></span></div>
   <div id="note"></div>
-  <div id="region"></div>
+  <!-- one column for centre-screen text, so subtitles, region names and toasts never overlap -->
+  <div id="mid"><div id="sub"><b id="subn"></b><span id="subt"></span></div><div id="region"></div><div id="toast" class="fell"></div></div>
   <div id="bosscard"></div>
   <div id="prompt"></div>
-  <div id="toast" class="fell"></div>
 </div>
 <div id="nums"></div>
 

@@ -46,7 +46,7 @@ function updateTrails(dt){for(const t of TRAILS){if(!t.on){t.fade=Math.max(0,t.f
 const zoneGeo=new THREE.CircleGeometry(1,48);const ZONES=[];
 export function zone(x,z,r,life,color=C.DANGER,o={}){const m=new THREE.Mesh(o.rect?new THREE.PlaneGeometry(o.w,o.l):zoneGeo,new THREE.ShaderMaterial({uniforms:{uC:{value:color},uT:{value:0},uRect:{value:o.rect?1:0}},transparent:true,depthWrite:false,blending:add,
   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform vec3 uC;uniform float uT,uRect;varying vec2 vUv;void main(){float d=uRect>.5?max(abs(vUv.x-.5)*2.,abs(vUv.y-.5)*2.):length(vUv-.5)*2.;float fill=step(d,uT)*.22;float edge=smoothstep(.93,.99,d)*(1.-step(1.,d));float a=(fill+edge*.9)*(1.-step(1.,d));gl_FragColor=vec4(uC*a,a);}'}));
+  fragmentShader:'uniform vec3 uC;uniform float uT,uRect;varying vec2 vUv;void main(){float d=uRect>.5?max(abs(vUv.x-.5)*2.,abs(vUv.y-.5)*2.):length(vUv-.5)*2.;float fill=step(d,uT)*.22;float edge=smoothstep(.93,.99,d)*(1.-step(1.,d));float inside=1.-step(1.,d);vec3 n=uC/max(max(uC.r,uC.g),max(uC.b,.001));vec3 col=(n*fill*.55+uC*edge*.5)*inside;gl_FragColor=vec4(col,(fill+edge*.9)*inside);}'}));
  m.rotation.x=-Math.PI/2;if(o.rect){m.rotation.z=-(o.ry||0)}m.position.set(x,groundY(x,z)+.06,z);if(!o.rect)m.scale.setScalar(r);scene.add(m);const zz={m,life,t:0,o};ZONES.push(zz);return zz}
 function updateZones(dt){for(let i=ZONES.length-1;i>=0;i--){const z=ZONES[i];z.t+=dt;z.m.material.uniforms.uT.value=Math.min(1,z.t/z.life);if(z.t>=z.life+.15||z.kill){scene.remove(z.m);z.m.material.dispose();if(z.o.rect)z.m.geometry.dispose();ZONES.splice(i,1)}}}
 export function clearZones(){for(const z of ZONES)z.kill=true}

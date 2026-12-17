@@ -162,7 +162,8 @@ function think(b,dt,pl){const s=b.s;s.t+=dt;if(b.ripT>0)b.ripT-=dt;if(b.poiseT>0
  // approach, or (casters) keep distance and drift sideways
  let want=toPl,speed=0,clip=CL.idle;const ideal=b.D.caster?b.D.keep:3.2;
  if(b.D.caster&&d<ideal-2){want=toPl+Math.PI;speed=2.4;clip=CL.walk}
- else if(d>ideal+1.5){speed=d>9?4.2*(b.id==='antler'?1.3:1):1.9;clip=speed>3?CL.run:CL.walk}
+ // off cooldown a melee boss keeps closing until one of its moves is in range (it used to strafe just outside reach)
+ else if(d>ideal+1.5||(!b.D.caster&&b.cd<=0&&d>2.4)){speed=d>9?4.2*(b.id==='antler'?1.3:1):1.9;clip=speed>3?CL.run:CL.walk}
  else{s.side=s.side||1;if(Math.random()<dt*.4)s.side*=-1;want=toPl+s.side*Math.PI/2;speed=1.4;clip=CL.walk}
  b.face+=clamp(angDiff(b.face,speed>3?want:toPl),-dt*3.4,dt*3.4);
  if(speed>0)moveBody(b,Math.sin(want)*speed*dt,Math.cos(want)*speed*dt,.9);
@@ -220,7 +221,7 @@ function castMove(b,m,dm,pl){const tip=b.a.weapon?.userData.tip;if(tip)tip.getWo
  if(m.blink)blink(b,pl,b.D.keep+2);
  if(m.echo)makeEchoes(b,1)}
 
-function blink(b,pl,dist){const A=arenaCenter(b);for(let i=0;i<10;i++)glow(b.x+(Math.random()-.5),b.y+Math.random()*2,b.z+(Math.random()-.5),C.ASH,.6,.7,[0,1,0],1.4,{normal:true});
+function blink(b,pl,dist,A=arenaCenter(b)){for(let i=0;i<10;i++)glow(b.x+(Math.random()-.5),b.y+Math.random()*2,b.z+(Math.random()-.5),C.ASH,.6,.7,[0,1,0],1.4,{normal:true});
  let best=null,bs=-1;for(let k=0;k<12;k++){const a=Math.random()*6.28,r=Math.random()*(A.r-3),x=A.x+Math.sin(a)*r,z=A.z+Math.cos(a)*r,d=Math.hypot(x-pl.x,z-pl.z);const sc=-Math.abs(d-dist);if(best===null||sc>bs){bs=sc;best={x,z}}}
  b.x=best.x;b.z=best.z;b.y=groundY(b.x,b.z);b.face=Math.atan2(pl.x-b.x,pl.z-b.z);sfx('roll',{pos:b,rate:1.6});for(let i=0;i<10;i++)glow(b.x+(Math.random()-.5),b.y+Math.random()*2,b.z+(Math.random()-.5),C.EMBER2,.5,.6,[0,1,0],.6)}
 
@@ -238,7 +239,7 @@ function oriParry(b,pl){set(b,'attack',{m:{clip:'parry',dur:.55,dmg:0},dur:.55,h
 function makeEchoes(b,n){for(let i=0;i<n;i++){if(b.minions.filter(m=>!m.dead).length>=3)return;const a=makeActor(b.D.model,b.D.scale);setOpacity(a,.45);
   const m={team:'foe',a,x:b.x,z:b.z,y:b.y,face:b.face,r:.45,h:2,hp:1,maxHp:1,poise:1,maxPoise:1,flinchAt:99,t:Math.random()*2,dead:false,echo:true,active:true,
    onFlinch(){},onStagger(){},die(){if(m.dead)return;m.dead=true;burst(m.x,m.y+1,m.z,1.2,C.ASH,C.EMBER2);sfx('crumble',{pos:m,rate:1.6,vol:.5});m.a.root.visible=false}};
-  blink(m,G.pl,7);m.x+=(Math.random()-.5)*2;b.minions.push(m);play(a,'idle')}}
+  blink(m,G.pl,7,arenaCenter(b));m.x+=(Math.random()-.5)*2;b.minions.push(m);play(a,'idle')}}
 function updateEcho(b,m,dt,pl){if(m.dead)return;m.t+=dt;m.face=Math.atan2(pl.x-m.x,pl.z-m.z);
  if(m.t>3.2&&!pl.dead&&!b.dead){m.t=0;play(m.a,'m_bolt',{loop:false,dur:1.1});later(.6,()=>{if(m.dead||b.dead)return;const hp=new THREE.Vector3(m.x,m.y+1.6,m.z);
   shoot({x:hp.x,y:hp.y,z:hp.z,dir:Math.atan2(G.pl.x-m.x,G.pl.z-m.z),speed:10,life:2.5,size:.5,home:G.pl,turn:.9,color:C.EMBER,targets:()=>G.pl.dead?[]:[G.pl],

@@ -22,10 +22,11 @@ export function applySettings(){view.quality=settings.quality;applyQuality();ren
 let noteT=0,toastT=0,titleT=0;
 G.hooks.note=(t,ms=2600)=>{const n=$('note');n.textContent=t;n.style.opacity=1;clearTimeout(noteT);noteT=setTimeout(()=>n.style.opacity=0,ms)};
 G.hooks.toast=(t,red,ms=2600)=>{const n=$('toast');n.textContent=t;n.classList.toggle('red',!!red);n.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>n.style.opacity=0,ms)};
-export function regionTitle(id){const n=$('region');n.innerHTML=`<small>${G.save.seenRegions[id]?'':'Discovered'}</small>${esc(REGION_NAMES[id])}`;n.style.opacity=1;clearTimeout(titleT);titleT=setTimeout(()=>n.style.opacity=0,3200);
+export function regionTitle(id){if(G.letterbox)return; // a boss card is showing: don't stack the region name on it
+ const n=$('region');n.innerHTML=`<small>${G.save.seenRegions[id]?'':'Discovered'}</small>${esc(REGION_NAMES[id])}`;n.style.opacity=1;clearTimeout(titleT);titleT=setTimeout(()=>n.style.opacity=0,3200);
  if(!G.save.seenRegions[id]){G.save.seenRegions[id]=1;persist()}}
 // boss introductions: a title card and black bars
-export function bossCard(b){const n=$('bosscard');n.innerHTML=`<small>${b.id==='oriel'?'Hidden':'Boss'}</small>${esc(b.D.name)}`;n.style.opacity=1;G.letterbox=1;setTimeout(()=>{n.style.opacity=0;G.letterbox=0},3000)}
+export function bossCard(b){const n=$('bosscard');$('region').style.opacity=0;n.innerHTML=`<small>${b.id==='oriel'?'Hidden':'Boss'}</small>${esc(b.D.name)}`;n.style.opacity=1;G.letterbox=1;setTimeout(()=>{n.style.opacity=0;G.letterbox=0},3000)}
 
 /* ---------- HUD ---------- */
 const V=new THREE.Vector3();let lastEm=-1,lastLvl=-1;

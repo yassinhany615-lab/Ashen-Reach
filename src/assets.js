@@ -19,6 +19,8 @@ const gltf=new GLTFLoader();
 export const MODELS={},SRC={},CUSTOM=[];
 const REF_HIP=1.043;
 // how much each model's stock textures are pulled toward the world's muted palette
+// albedo scale: near-white armour textures blow out under the desert sun and bloom; weather them down
+const TONE={vanguard:.6,witch:.85,isolde:.8,knight:.8,oriel:.75,vael:.85};
 const DESAT={vanguard:.3,witch:.25,knight:.3,warden:.15,ravager:.2,isolde:.3,odric:.3,calder:.35,wren:.3,varn:.25,antler:.2,brute:.3,guard:.25,acolyte:.25,vael:.15,oriel:.2};
 
 /* ---------- clip table: name → [source clip, start s, end s, options] ----------
@@ -84,7 +86,9 @@ export function naturalSpeed(a,name){return getClip(a.key,name).userData.natural
 function prepModel(name,s){s.updateMatrixWorld(true);const hips=s.getObjectByName('mixamorigHips'),top=s.getObjectByName('mixamorigHeadTop_End')||s.getObjectByName('mixamorigHead');
  const k=DESAT[name]??.25,v=new THREE.Vector3();
  s.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;const ms=Array.isArray(o.material)?o.material:[o.material];
-  for(const m of ms){if(!m.metalnessMap)m.metalness=Math.min(m.metalness,.25);m.envMapIntensity=.9;if(m.map)m.map.anisotropy=4;m.userData.desat=k}}});
+  for(const m of ms){if(!m.metalnessMap)m.metalness=Math.min(m.metalness,.2);
+   // Mixamo's glossiness converts to roughness .3 on every surface, which turns skin and cloth into polished metal under the sun
+   if(!m.roughnessMap)m.roughness=Math.max(m.roughness,.64);m.color.multiplyScalar(TONE[name]??.92);m.envMapIntensity=.75;if(m.map)m.map.anisotropy=4;m.userData.desat=k}}});
  const hipW=hips.getWorldPosition(new THREE.Vector3()).y;
  MODELS[name]={scene:s,hipK:hips.position.y/REF_HIP,hipW,height:top.getWorldPosition(v).y+.08}}
 export async function loadAnims(){const anim=await unpack('pak/anim.png');

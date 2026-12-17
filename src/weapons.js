@@ -80,7 +80,11 @@ export const SWORD={p:[0,.08,.03],r:[0,0,-Math.PI/2]};
 export function equipWeapon(a,id){if(a.weapon){a.weapon.parent?.remove(a.weapon);a.weapon=null}if(a.shield){a.shield.parent?.remove(a.shield);a.shield=null}
  const W=WEAPONS[id];const m=MESH[W.mesh]();a.hand.add(m);m.position.set(...SWORD.p);m.rotation.set(...SWORD.r);a.weapon=m;
  const len={greatsword:1.75,longsword:1.18,oathkeeper:1.3,cleaver:1.9,staff:1.2,gravestaff:1.2}[W.mesh];a.blade={base:new THREE.Vector3(0,.15,0),tip:new THREE.Vector3(0,len,0),r:W.mesh==='cleaver'?.14:.09};
- if(W.shield){const s=MESH.shield();a.lhand.add(s);s.position.set(.02,.12,.08);s.rotation.set(0,Math.PI/2,Math.PI/2);a.shield=s}return m}
+ if(W.shield&&a.lfore&&a.lhand){const s=MESH.shield();a.lfore.add(s);
+  // measured: forearm bone local +Y runs to the hand, -X points up when guarding, -Z faces outward
+  const ws=new THREE.Vector3();a.lfore.getWorldScale(ws);const k=1/(ws.x||1);
+  s.matrix.makeBasis(new THREE.Vector3(0,-1,0),new THREE.Vector3(-1,0,0),new THREE.Vector3(0,0,-1));s.quaternion.setFromRotationMatrix(s.matrix);
+  s.position.set(-.04*k,a.lhand.position.length()*.55,-.07*k);s.scale.setScalar(k);a.shield=s}return m}
 export function enemyWeapon(a,kind,scale=1){const m=MESH[kind]();m.scale.setScalar(scale);a.hand.add(m);m.position.set(...SWORD.p);m.rotation.set(...SWORD.r);a.weapon=m;
  const len={greatsword:1.75,longsword:1.18,cleaver:1.9,oathkeeper:1.3,staff:1.2,gravestaff:1.2}[kind];a.blade={base:new THREE.Vector3(0,.15,0),tip:new THREE.Vector3(0,len,0),r:.1}; // local units: the mesh scale applies through matrixWorld
  m.traverse(o=>{if(o.isMesh&&o.material===M.steel){o.material=M.darkSteel}});return m}
