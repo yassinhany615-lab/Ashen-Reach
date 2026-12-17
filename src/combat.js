@@ -65,7 +65,7 @@ export function hitFoe(e,info){if(e.dead||e.invuln)return 'none';
  // shields turn light blows from the front
  if(e.guarding&&!info.riposte&&!info.guardBreak&&Math.abs(angDiff(e.face,Math.atan2(-dx,-dz)))<1.1){
   e.guardHP-=(info.poise||10)*(info.heavy?1.6:1);impact(at.x,at.y,at.z,dx,dz,false,true,false);sfx('block',{pos:e});
-  if(e.guardHP<=0){e.guardHP=e.maxGuard;e.guarding=false;e.onStagger?.(1.6);note('Guard broken');hitstop(.08)}else{e.onBlocked?.();hitstop(.04);
+  if(e.guardHP<=0){e.guardHP=e.maxGuard;e.guarding=false;const gd=Math.round(info.dmg*.5);e.hp-=gd;number(at.x,at.y+.3,at.z,gd,'heavy');if(e.hp<=0){e.hp=0;e.die(info);return 'kill'}e.onStagger?.(1.6);note('Guard broken');hitstop(.08)}else{e.onBlocked?.();hitstop(.04);
    e.hp-=info.dmg*.12;number(at.x,at.y+.3,at.z,Math.round(info.dmg*.12),'chip')}return 'blocked'}
  let dmg=Math.max(1,Math.round(info.dmg*(e.weak?.[info.kind]||1)));e.hp-=dmg;e.a.flash=info.heavy?1.4:1;
  number(at.x,at.y+.3,at.z,dmg,info.riposte?'crit':info.heavy?'heavy':'');
