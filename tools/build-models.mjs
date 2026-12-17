@@ -3,7 +3,7 @@
 import {NodeIO} from '@gltf-transform/core';import {ALL_EXTENSIONS} from '@gltf-transform/extensions';
 import {prune,dedup,resample,textureCompress} from '@gltf-transform/functions';import sharp from 'sharp';import fs from 'fs';
 const io=new NodeIO().registerExtensions(ALL_EXTENSIONS);const SRC=process.env.MIXAMO_DIR||'mixamo',OUT=process.env.OUT_DIR||'mdl';fs.mkdirSync(OUT+'/anim',{recursive:true});
-const CH={Maria_WProp_J_J_Ong:['vanguard',1024],Arissa:['witch',1024],Paladin_WProp_J_Nordstrom:['knight',512],'Heraklios_By_A._Dizon':['warden',1024],
+const CH={Maria_WProp_J_J_Ong:['vanguard',1024],Nightshade_J_Friedrich:['witch',1024],Paladin_WProp_J_Nordstrom:['knight',512],'Heraklios_By_A._Dizon':['warden',1024],
  Warzombie_F_Pedroso:['hollow1',512],Skeletonzombie_T_Avelange:['hollow2',512],Zombiegirl_W_Kurniawan:['hollow3',512],Parasite_L_Starkie:['ravager',512],
  Erika_Archer_With_BowArrow:['isolde',512],Survivor_A_Lusth:['odric',512],Knight_D_Pelegrini:['calder',512],Kachujin_G_Rosales:['wren',512],Prisoner_B_Styperek:['varn',512]};
 for(const [src,[name,res]] of Object.entries(CH)){const d=await io.read(`${SRC}/char/${src}.glb`);const r=d.getRoot();
