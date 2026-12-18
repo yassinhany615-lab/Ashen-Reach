@@ -1,1 +1,26 @@
-[{"id":"sellsword","name":"Sellsword (example)","image":"sellsword.png","height":1.7}]
+[
+ {
+  "id": "sellsword",
+  "name": "Sellsword (example)",
+  "image": "sellsword.png",
+  "height": 1.7
+ },
+ {
+  "id": "wanderer",
+  "name": "Wanderer",
+  "image": "wanderer.png",
+  "height": 1.8
+ },
+ {
+  "id": "duskblade",
+  "name": "Duskblade",
+  "image": "duskblade.png",
+  "height": 1.82
+ },
+ {
+  "id": "verdant",
+  "name": "Verdant",
+  "image": "verdant.png",
+  "height": 1.78
+ }
+]
