@@ -1,6 +1,6 @@
 # Ashen Reach
 
-A small third-person dark-fantasy action RPG that runs in a phone or desktop browser. You fight through five connected regions, level up at beacons, upgrade a weapon and eight skills, and face four bosses with two phases each. NPCs are voice-acted.
+A small third-person dark-fantasy action RPG that runs in a phone or desktop browser. You pick one of eleven classes, fight through five connected regions with weapons, eight attributes, eight skills and 34 spells from eight schools of magic, and face four bosses with two phases each. NPCs are voice-acted.
 
 It is built with three.js 0.160 (from jsDelivr) as plain ES modules, with no build step.
 
@@ -21,7 +21,8 @@ Open http://localhost:8765. The characters also need the `pak/` files, which are
 | Attack / heavy | Strike / Heavy | R1 / R2 | J / K |
 | Roll (hold to sprint) | roll button | ○ | Space (Shift sprints) |
 | Guard (tap just before a hit to parry) | shield button | L1 | L |
-| Skills 1 / 2 | skill buttons | L2 / △ | 1 / 2 |
+| Skills 1 / 2 (with a catalyst: 1 casts the selected spell, 2 uses the selected skill; hold to charge or channel) | skill buttons | L2 / △ | 1 / 2 |
+| Next spell / next skill | ▲ / ▼ buttons | D-pad up / down | Z / X |
 | Flask | flask button | □ | F |
 | Lock on / switch target | lock button | R3 / flick the right stick | Q / Tab |
 | Talk, pick up, rest | prompt button | ✕ | E |
@@ -31,32 +32,55 @@ In menus, the controller's D-pad moves the selection, ✕ chooses and ○ goes b
 
 ## The game
 
-- **Classes:** Vanguard (greatsword, shield) and Ashen Witch (staff caster). Both can use any body under Appearance, including your own characters (see below).
+- **Eleven classes**, chosen on a class screen that shows each one's attributes, gear, starting abilities, strengths and weaknesses:
+  - Vanguard (greatsword);
+  - Knight (sword and shield);
+  - Ashen Witch (arcane and frost sorcery);
+  - Pyromancer (fire, hatchet);
+  - Paladin (holy, mace);
+  - Assassin (dagger, shadow);
+  - Blood Reaver (blood magic paid in health);
+  - Spellblade (sword plus wand hybrid);
+  - Rimewarden (frost and heavy blade);
+  - Stormcaller (lightning skirmisher);
+  - Gravekeeper (shadow summoner).
+
+  Any class can grow into any build.
+- **Attributes:** Vigor, Mind, Endurance, Strength, Dexterity, Intelligence, Faith and Arcane. They feed health, focus, stamina, equip load, weapon scaling and spell power. The level-up screen previews the measured effect of each point.
+- **Magic:** 34 spells in eight schools:
+  - Arcane, Frost, Gravity and Shadow are sorceries (from staffs and wands);
+  - Fire, Holy, Lightning and Blood are incantations (from seals).
+
+  The spells are fast bolts, charged volleys, channelled beams, traps, walls, teleports, counters, heals, sanctuaries, weapon enchantments, summoned shades, and one tier-3 spell per school with a cooldown.
+
+  - Each spell has a cost (focus, or health for blood), a cast time, its own procedural effect and sound, and the school's status effect: burn, frostbite, bleed, curse or stagger.
+  - Spells are found in the world, bought, or won from bosses. They are attuned at beacons (slots grow with Mind) and empowered with Ember Cores.
+  - Catalysts and talismans change cast speed, power and cost.
+- **Equipment:**
+  - 14 weapons in several categories, with stat scaling and damage types;
+  - 8 off-hands (shields and catalysts); two-handed weapons drop the off-hand;
+  - 8 armour sets with per-element absorption, poise and weight. Equip load sets the roll speed: light, medium, heavy or overloaded;
+  - 14 talismans.
 - **Combat:**
   - Movesets per weapon: light chains, heavy, running and rolling attacks.
   - Rolls with invulnerability frames.
   - Guard, parry and riposte; critical hits on staggered enemies.
-  - Lock-on with target switching.
-  - Stamina gates every action.
-  - Hits are found by sweeping the blade between frames.
-  - Every attack is telegraphed by a glint, red if it can't be blocked.
-- **Progression:** embers are both experience and currency.
-  - Five attributes drive health, stamina, focus and damage scaling: Vigor, Endurance, Strength, Dexterity and Arcana.
-  - Weapon upgrades use Smithing Shards.
-  - The eight skills ("arts") have three ranks each, and higher ranks change what a skill does. They fall into three groups: offence (Whirling Cleave, Leaping Sunder, Cinder Lance, Gravebloom), defence (Ashen Ward, Riposte Stance) and utility (Ashstep, War Cry).
-  - There are also talismans, quest rewards and a shop.
+  - Poise and hyper-armour, including while casting.
+  - Lock-on with target switching. Stamina gates every action.
+  - Hits are found by sweeping the blade between frames, and every attack is telegraphed.
+  - Enemies have per-element resistances and weaknesses, and elite variants.
+- **Skills ("arts"):** eight skills with three ranks each; higher ranks change what a skill does.
 - **World:** Ashfall Hollow → the Warden's Bridge → the Sunken Graves; west through Scorched Pass to the Cinder Keep; and a hidden crypt.
-  - Six beacons serve as checkpoints and fast travel.
-  - There are 17 pickups and an illusory wall.
-  - Seven enemy types use an attack-token system so groups take turns.
-  - Difficulty rises by region.
+  - Six beacons for rest and fast travel.
+  - 37 pickups, including hidden spell scrolls and gear.
+  - An illusory wall and a shop.
 - **Bosses:**
   - Haldric, the Hollow Warden;
   - Brannoch, the Drowned Antler;
   - Vael, Choir of Cinders;
   - Oriel, the Pale Oath (optional).
 
-  Each has an intro, telegraphed moves, a second phase and a unique reward.
+  Each has two phases. Each one rewards a weapon or catalyst, a skill or a rare tier-3 spell, gear and an Ember Core.
 
 ## What's in the repository
 
@@ -85,6 +109,8 @@ Install with `npm install`. The tests use Playwright's Chromium in headless mode
 | `node tools/test/progression.test.js` | All arts at rank 1 and 3, upgrades, shop, talismans, levelling (30) |
 | `node tools/test/ui.test.js` | No overlapping or off-screen HUD and menus at 390×844, 844×390, 667×375 and 1280×720 (20); screenshots go to `tools/test/out/` |
 | `node tools/test/audio.test.js` | Effects decode, ambience and music play, the overlap cap, every voice line has a file (7) |
+| `node tools/test/magic.test.js` | Every spell casts, pays its cost, does its job (damage, heal, buff, summon, wall, teleport) and ends; gating, scaling, resistances (111) |
+| `node tools/test/classes.test.js` | All eleven classes start, attack, use their starting ability and reload from a save; equip load, hybrids, melee reach of every move, save migration (49) |
 | `node tools/test/input.test.js` | Keyboard, a simulated controller and real touch events drive movement, attacks, roll, guard, camera and menus (17) |
 | `npm run perf` | Simulation ms per step and draw calls / triangles per frame at nine locations, against mid-range-phone budgets |
 
@@ -136,6 +162,6 @@ It is good enough for a recognisable silhouette, outfit and colours, not for clo
 - Engine: [three.js](https://threejs.org) (MIT).
 - Textures and sky: [Poly Haven](https://polyhaven.com) (CC0).
 - Characters and motion capture: Adobe Mixamo.
-- Voices, sound effects and music: generated with [ElevenLabs](https://elevenlabs.io) on the owner's paid (Starter) plan. Read ElevenLabs' current terms of service on commercial use of generated audio before releasing or selling the game.
+- Voices, sound effects (including the eight spell-school sounds) and music: generated with [ElevenLabs](https://elevenlabs.io) on the owner's paid (Starter) plan. Read ElevenLabs' current terms of service on commercial use of generated audio before releasing or selling the game.
 - Fonts: IM Fell English SC and Alegreya Sans (Google Fonts, OFL).
 - Picture-to-3D: [TripoSR](https://github.com/VAST-AI-Research/TripoSR) by Tripo AI and Stability AI (MIT).

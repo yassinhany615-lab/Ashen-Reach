@@ -12,10 +12,11 @@ export function clearPresses(){input.pressed={}}
 
 /* ---------- keyboard + mouse ---------- */
 const keys={};export const keyState=keys;
-const KEYMAP={KeyJ:'attack',KeyK:'heavy',Space:'roll',KeyF:'flask',KeyQ:'lock',KeyE:'interact',Escape:'pause',Digit1:'s1',Digit2:'s2',KeyU:'s1',KeyI:'s2',Tab:'switchR',KeyR:'switchR',KeyM:'menu',KeyC:'menu'};
+const KEYMAP={KeyJ:'attack',KeyK:'heavy',Space:'roll',KeyF:'flask',KeyQ:'lock',KeyE:'interact',Escape:'pause',Digit1:'s1',Digit2:'s2',KeyU:'s1',KeyI:'s2',Tab:'switchR',KeyR:'switchR',KeyM:'menu',KeyC:'menu',KeyZ:'cycleSpell',KeyX:'cycleArt'};
+const HELDKEY={Digit1:'kS1',KeyU:'kS1',Digit2:'kS2',KeyI:'kS2'};
 addEventListener('keydown',e=>{if(e.repeat){if(KEYMAP[e.code])e.preventDefault();return}keys[e.code]=true;input.mode='keys';const m=KEYMAP[e.code];if(m){press(m);e.preventDefault()}
- if(e.code==='Space')input.held.roll=true;if(e.code==='KeyL'||e.code==='ShiftLeft'&&false)input.held.guard=true});
-addEventListener('keyup',e=>{keys[e.code]=false;if(e.code==='Space')input.held.roll=false;if(e.code==='KeyL')input.held.guard=false});
+ if(HELDKEY[e.code])input.held[HELDKEY[e.code]]=true;if(e.code==='Space')input.held.roll=true;if(e.code==='KeyL'||e.code==='ShiftLeft'&&false)input.held.guard=true});
+addEventListener('keyup',e=>{keys[e.code]=false;if(HELDKEY[e.code])input.held[HELDKEY[e.code]]=false;if(e.code==='Space')input.held.roll=false;if(e.code==='KeyL')input.held.guard=false});
 // mouse: click the game to capture the pointer; then the mouse turns the camera, left button attacks, right button heavy, middle locks on
 let mouseCaptured=false;
 canvas.addEventListener('mousedown',e=>{if(!input.playing)return;if(!mouseCaptured&&!isTouch){canvas.requestPointerLock?.();return}
@@ -41,17 +42,18 @@ const endP=e=>{if(joy&&e.pointerId===joy.id){joy=null;input.mx=input.my=0;restSt
 canvas.addEventListener('pointerup',endP);canvas.addEventListener('pointercancel',endP);
 addEventListener('resize',()=>{if(!joy)restStick()});
 // on-screen buttons
-const BTN={bA:'attack',bH:'heavy',bR:'roll',bB:'guard',bF:'flask',bL:'lock',bI:'interact',bS1:'s1',bS2:'s2'};
+const BTN={bA:'attack',bH:'heavy',bR:'roll',bB:'guard',bF:'flask',bL:'lock',bI:'interact',bS1:'s1',bS2:'s2',bCyS:'cycleSpell',bCyA:'cycleArt'};
+const HELDBTN={bS1:'tS1',bS2:'tS2'};
 for(const[id,act]of Object.entries(BTN)){const b=$(id);if(!b)continue;
- b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();input.mode='touch';if(act==='guard'||act==='roll')input.held[act]=true;press(act);b.classList.add('on')});
- for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>{if(act==='guard'||act==='roll')input.held[act]=false;b.classList.remove('on')})}
+ b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();input.mode='touch';if(act==='guard'||act==='roll')input.held[act]=true;if(HELDBTN[id])input.held[HELDBTN[id]]=true;press(act);b.classList.add('on')});
+ for(const ev of['pointerup','pointerleave','pointercancel'])b.addEventListener(ev,()=>{if(act==='guard'||act==='roll')input.held[act]=false;if(HELDBTN[id])input.held[HELDBTN[id]]=false;b.classList.remove('on')})}
 $('menuBtn')?.addEventListener('click',()=>press('pause'));
 
 /* ---------- game controller (standard mapping, labelled for the PS5 DualSense) ----------
-   R1 light · R2 heavy · ○ roll (hold to sprint) · L1 guard (hold; tap to parry) · L2 art 1 · △ art 2 · □ flask · ✕ interact
+   R1 light · R2 heavy · ○ roll (hold to sprint) · L1 guard (hold; tap to parry) · L2 spell (hold to charge or channel) · △ art · □ flask · ✕ interact · D-pad up/down cycle spell/art
    R3 lock on · right stick flick switches target · Options pause · touchpad/Create opens the menu */
 export const GP={on:false,mx:0,my:0,rx:0,ry:0,prev:[],pad:null,blocked:false,seen:false,flick:0};
-const GPMAP={5:'attack',7:'heavy',1:'roll',2:'flask',6:'s1',3:'s2',0:'interact',10:'lock',11:'lock',9:'pause',8:'menu',16:'menu',17:'menu'};
+const GPMAP={5:'attack',7:'heavy',1:'roll',2:'flask',6:'s1',3:'s2',0:'interact',10:'lock',11:'lock',9:'pause',8:'menu',16:'menu',17:'menu',12:'cycleSpell',13:'cycleArt'};
 const dz=v=>Math.abs(v)<.16?0:(v-Math.sign(v)*.16)/.84;
 export function pollPad(menuNav){let pads=[];try{pads=navigator.getGamepads?[...navigator.getGamepads()]:[]}catch(e){if(!GP.blocked){GP.blocked=true;const h=document.createElement('div');h.textContent='This viewer blocks game controllers. Touch and keyboard still work.';h.style.color='#d9b46a';$('help')?.append(h)}return}
  const g=pads.find(p=>p&&p.connected&&p.mapping==='standard')||pads.find(p=>p&&p.connected);GP.pad=g||null;
@@ -62,7 +64,7 @@ export function pollPad(menuNav){let pads=[];try{pads=navigator.getGamepads?[...
  const pr=i=>b[i]&&!GP.prev[i];
  if(menuNav&&menuNav(pr,b)){GP.prev=b;return}
  for(const[i,a]of Object.entries(GPMAP))if(pr(+i))press(a);
- input.held.gpGuard=!!b[4];input.held.gpRoll=!!b[1];
+ input.held.gpGuard=!!b[4];input.held.gpRoll=!!b[1];input.held.gpS1=!!b[6];input.held.gpS2=!!b[3];
  // a quick flick of the right stick while locked on switches target
  if(input.locked){if(Math.abs(ax[2]||0)>.85&&GP.flick===0){press((ax[2]>0)?'switchR':'switchL');GP.flick=1}else if(Math.abs(ax[2]||0)<.3)GP.flick=0}
  GP.prev=b}
@@ -71,6 +73,8 @@ addEventListener('gamepaddisconnected',()=>{GP.on=false;document.body.classList.
 addEventListener('pointerdown',e=>{if(GP.on&&e.pointerType!=='mouse'){GP.on=false;document.body.classList.remove('gp');restStick()}},true);
 
 // the merged movement vector and camera deltas for this frame
+// is a cast button still held (charge and channel spells)
+export const castHeld=n=>!!(input.held['kS'+n]||input.held['tS'+n]||input.held['gpS'+n]||input.held['s'+n]);
 export function readMove(dt){const kx=(keys.KeyD?1:0)-(keys.KeyA?1:0),ky=(keys.KeyS?1:0)-(keys.KeyW?1:0);
  let mx=input.mx+kx+GP.mx,my=input.my+ky+GP.my;const ml=Math.hypot(mx,my);if(ml>1){mx/=ml;my/=ml}
  const walkKey=keys.AltLeft||keys.ControlLeft;if(walkKey&&ml>0){mx*=.45;my*=.45}

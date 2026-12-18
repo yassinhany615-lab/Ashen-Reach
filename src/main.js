@@ -11,12 +11,14 @@ import {input,take,pollPad,readMove,restStick,clearPresses,GP,press} from './inp
 import {initAudio,sfx,say,setAmbience,setMusic,listener,stopVoice} from './audio.js';
 import {updateFX,updateShots,clearShots,clearZones,glow,burst,C,number} from './fx.js';
 import {createPlayer,updatePlayer,equip,refill} from './player.js';
+import {updateMagic,clearMagic,onFoeDeath,startSpell,SPELL_FX} from './magic.js';
+import {SPELLS,SCHOOLS} from './spells.js';
 import {updateArtVisuals,onBuffEnd} from './arts.js';
 import {spawnAll,updateEnemies,resetEnemies,ARCH} from './enemies.js';
 import {spawnBosses,updateBosses,resetActiveBoss,resetBoss} from './bosses.js';
 import {spawnNPCs,spawnItems,refreshItems,updateWorldItems,setupBreakables,nearestInteract,interact,NPCS} from './npcs.js';
 import {CLASSES,loadSave,newSave,persist,maxHp,eqT} from './progression.js';
-import {updateHUD,setPrompt,openRest,openPause,openShop,closePanel,menuOpen,menuNav,regionTitle,bossCard,settings,applySettings,helpHTML} from './ui.js';
+import {updateHUD,setPrompt,openRest,openPause,openShop,closePanel,menuOpen,menuNav,regionTitle,bossCard,settings,applySettings,helpHTML,buildClassPicker} from './ui.js';
 import {WEAPONS} from './weapons.js';
 
 /* ---------- world ---------- */
@@ -36,8 +38,7 @@ function updateDrop(){if(dropMesh){scene.remove(dropMesh);dropMesh=null}const d=
 
 /* ---------- title screen ---------- */
 let saved=loadSave(),chosen=saved?.cls||'vanguard',look=saved?.look||'';
-function pickCls(c){chosen=c;for(const b of document.querySelectorAll('.cl'))b.setAttribute('aria-checked',b.dataset.c===c)}
-for(const b of document.querySelectorAll('.cl'))b.onclick=()=>pickCls(b.dataset.c);pickCls(chosen);
+buildClassPicker(CLASSES[chosen]?chosen:'vanguard',c=>{chosen=c});
 function buildLooks(){const L=$('looks');if(!CUSTOM.length)return;L.style.display='flex';
  for(const c of CUSTOM){const b=document.createElement('button');b.className='look';b.dataset.l=c.id;b.setAttribute('role','radio');b.textContent=c.name;L.append(b)}
  const sel=v=>{look=v;for(const b of L.querySelectorAll('.look'))b.setAttribute('aria-checked',b.dataset.l===v)};for(const b of L.querySelectorAll('.look'))b.onclick=()=>sel(b.dataset.l);sel(look)}
@@ -69,18 +70,18 @@ G.hooks.onPlayerDeath=()=>{const s=G.save,pl=G.pl;stopVoice();toast('You Fell',t
  if(s.embers>0){const b=BEACONS.find(x=>x.id===s.beacon);const safe=pl.y<-6;s.drop={x:safe?b.x+2:pl.x,z:safe?b.z+2:pl.z,n:s.embers};s.embers=0}else s.drop=null;
  persist();updateDrop();deathT=4};
 function respawn(first){const s=G.save,pl=G.pl,b=BEACONS.find(x=>x.id===s.beacon)||BEACONS[0];
- resetActiveBoss();resetEnemies();clearShots();clearZones();clearTimers();setMusic(null);
- pl.x=b.x+1.6;pl.z=b.z+1.6;pl.y=groundY(pl.x,pl.z);pl.face=Math.atan2(b.x-pl.x,b.z-pl.z)+Math.PI;pl.dead=false;pl.lock=null;pl.buffs={};pl.cds={};pl.iframes=0;pl.s={name:'loco',t:0};
+ resetActiveBoss();resetEnemies();clearShots();clearZones();clearTimers();clearMagic();setMusic(null);
+ pl.x=b.x+1.6;pl.z=b.z+1.6;pl.y=groundY(pl.x,pl.z);pl.face=Math.atan2(b.x-pl.x,b.z-pl.z)+Math.PI;pl.dead=false;pl.lock=null;pl.buffs={};pl.cds={};pl.iframes=0;pl.burnT=pl.chillT=pl.veilT=0;pl.s={name:'loco',t:0};
  pl.a.curName='';refill();G.cam.yaw=pl.face+Math.PI;G.cam.pitch=.3;camPos.set(pl.x+Math.sin(G.cam.yaw)*6,pl.y+3,pl.z+Math.cos(G.cam.yaw)*6);camLook.set(pl.x,pl.y+1.4,pl.z);
  if(!first)toast('',false,10);G.hurtFlash=0}
-G.hooks.rest=b=>{const pl=G.pl;pl.s={name:'rest',t:0};pl.lock=null;refill();resetEnemies();clearShots();for(const k in G.bosses)if(!G.bosses[k].engaged)resetBoss(G.bosses[k]);
+G.hooks.rest=b=>{const pl=G.pl;pl.s={name:'rest',t:0};pl.lock=null;refill();resetEnemies();clearShots();clearMagic();pl.burnT=pl.chillT=0;for(const k in G.bosses)if(!G.bosses[k].engaged)resetBoss(G.bosses[k]);
  sfx('heal');openRest({onClose:()=>{pl.s={name:'stand',t:0,dur:.35};play(pl.a,pl.weaponDef.clips.idle,{fade:.4})}})};
 G.hooks.travel=id=>{const s=G.save;s.beacon=id;persist();fade(()=>{respawn();G.hooks.rest(BEACONS.find(b=>b.id===id))})};
 G.hooks.shop=()=>openShop();
-G.hooks.equip=id=>equip(id);
+G.hooks.equip=(id,off)=>equip(id,off);
 function fade(mid){const f=$('fade');f.style.opacity=1;setTimeout(()=>{mid();setTimeout(()=>f.style.opacity=0,200)},450)}
 // kills pay embers (the currency you also level with)
-G.hooks.onKill=e=>{const n=Math.round((e.A?.emb||0)*(e.K||1)*(eqT('charm')?1.25:1));if(!n)return;G.save.embers+=n;number(e.x,e.y+e.h+.3,e.z,'+'+n,'embers');
+G.hooks.onKill=e=>{onFoeDeath(e);const n=Math.round((e.A?.emb||0)*(e.K||1)*(e.embK||1)*(eqT('charm')?1.25:1));if(!n)return;G.save.embers+=n;number(e.x,e.y+e.h+.3,e.z,'+'+n,'embers');
  for(let i=0;i<6;i++)glow(e.x+(Math.random()-.5)*.6,e.y+.8+Math.random(),e.z+(Math.random()-.5)*.6,C.EMBER,.25,1.1,[(G.pl.x-e.x)*.6,1.5,(G.pl.z-e.z)*.6],.3);persist()};
 G.hooks.bossIntro=b=>bossCard(b);
 G.hooks.onBossDead=b=>{refreshItems();if(b.id==='warden')setTimeout(()=>say('victory'),7000)};
@@ -141,7 +142,7 @@ function step(rdt){const pl=G.pl;
  const it=nearestInteract();setPrompt(it);if(take('interact')&&it)interact(it);
  // the embers you dropped
  const d=G.save.drop;if(d&&!pl.dead&&Math.hypot(pl.x-d.x,pl.z-d.z)<1.6){G.save.embers+=d.n;note(`Recovered ${d.n} embers`);sfx('pickup');G.save.drop=null;persist();updateDrop()}
- updatePlayer(dt,mv);updateEnemies(dt);updateBosses(dt);updateShots(dt);updateTimers(dt);updateFX(dt);updateWorldItems(G.T,dt);updateArtVisuals(pl,G.T);
+ updatePlayer(dt,mv);updateEnemies(dt);updateBosses(dt);updateShots(dt);updateMagic(dt);updateTimers(dt);updateFX(dt);updateWorldItems(G.T,dt);updateArtVisuals(pl,G.T);
  // an active boss fight ends if you leave or die; the boss resets when you respawn
  updateCamera(rdt,mv);updateHUD(rdt)}
 
@@ -149,7 +150,7 @@ function step(rdt){const pl=G.pl;
 checkSize();applySettings();requestAnimationFrame(frame);
 
 /* ---------- test hooks ---------- */
-window.__game={ready:false,G,MODELS,CL,getClip,naturalSpeed,press,input,ARCH,WEAPONS,BEACONS,
+window.__game={ready:false,G,SPELLS,SCHOOLS,SPELL_FX,startSpell,clearMagic,equip,MODELS,CL,getClip,naturalSpeed,press,input,ARCH,WEAPONS,BEACONS,
  begin:(cls='vanguard',look='')=>begin(newSave(cls,look),false),
  get pl(){return G.pl},get fps(){return fps},
  step:(n,dt=1/30)=>{for(let i=0;i<n;i++)step(dt)},

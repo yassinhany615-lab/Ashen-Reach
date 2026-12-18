@@ -6,7 +6,9 @@ import {makeActor,play,stepActor} from './assets.js';
 import {LINES,say,sfx} from './audio.js';
 import {groundY,addCircle,BEACONS,PICKUPS,SECRET_WALLS,terrainH} from './world.js';
 import {secretMeshes,beaconMeshes} from './props.js';
-import {grantItem,grantArt,grantTalisman,persist} from './progression.js';
+import {grantItem,grantArt,grantTalisman,persist,ARMOR,TALISMANS} from './progression.js';
+import {WEAPONS,OFFHANDS} from './weapons.js';
+import {SPELLS,SCHOOLS} from './spells.js';
 import {burst,glow,C} from './fx.js';
 
 /* ---------- voice lines (voice/*.mp3; a line without a file still shows its subtitle) ---------- */
@@ -39,15 +41,17 @@ export function spawnNPCs(){for(const n of NPCS){n.a=makeActor(n.id);n.a.root.po
 /* ---------- items lying in the world: a soft glow you walk up to ---------- */
 const items=[];
 function itemSprite(x,z,color){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));s.scale.setScalar(.9);s.position.set(x,groundY(x,z)+.5,z);scene.add(s);return s}
-export function spawnItems(){for(const p of PICKUPS){const m=itemSprite(p.x,p.z,p.item==='weapon'||p.item==='art'?'#ffd690':p.item==='core'?'#ff8a3a':'#e8e0c8');items.push({p,m})}
+export function spawnItems(){for(const p of PICKUPS){const m=itemSprite(p.x,p.z,p.item==='spell'?'#9fc4ff':p.item==='weapon'||p.item==='art'||p.item==='armor'||p.item==='offhand'?'#ffd690':p.item==='talisman'?'#ffe6a0':p.item==='core'?'#ff8a3a':'#e8e0c8');items.push({p,m})}
  // Wren's lantern by the chapel
  const lan=new THREE.Group();const g=new THREE.Mesh(new THREE.SphereGeometry(.12,10,8),new THREE.MeshBasicMaterial({color:'#ffd08a'}));
  const cage=new THREE.Mesh(new THREE.CylinderGeometry(.13,.15,.3,6,1,true),new THREE.MeshStandardMaterial({color:'#2b2622',metalness:.7,roughness:.5,wireframe:true}));lan.add(g,cage);
  lan.position.set(-41,terrainH(-41,53)+.2,53);scene.add(lan);items.push({p:{id:'lantern',x:-41,z:53,item:'lantern'},m:lan})}
-export function refreshItems(){const s=G.save;for(const it of items){const got=s.picked[it.p.id];it.m.visible=!got&&(it.p.item!=='lantern'||s.npc.wren===1)}
+export function refreshItems(){const s=G.save;for(const it of items){const got=s.picked[it.p.id];it.on=!got&&(it.p.item!=='lantern'||s.npc.wren===1);it.m.visible=it.on}
  const sw=secretMeshes.crypt;if(sw){const open=!!s.opened.crypt;sw.mesh.visible=!open;sw.wall.on=!open}
  for(const b of beaconMeshes){const lit=!!s.lit[b.id];b.sprite.material.opacity=lit?.9:.25;b.light.boost=lit?1:.25}}
-export function updateWorldItems(T,dt){for(const it of items){if(!it.m.visible)continue;it.m.position.y=groundY(it.p.x,it.p.z)+.5+Math.sin(T*2+it.p.x)*.08;if(it.m.isSprite)it.m.material.opacity=.7+Math.sin(T*3+it.p.z)*.25}
+export function updateWorldItems(T,dt){const P=G.pl;for(const it of items){
+  // distance cull: each glow is a draw call wherever it is on the map
+  it.m.visible=!!it.on&&(!P||Math.hypot(it.p.x-P.x,it.p.z-P.z)<70);if(!it.m.visible)continue;it.m.position.y=groundY(it.p.x,it.p.z)+.5+Math.sin(T*2+it.p.x)*.08;if(it.m.isSprite)it.m.material.opacity=.7+Math.sin(T*3+it.p.z)*.25}
  for(const n of NPCS){if(!n.a)continue;const far=Math.hypot(n.x-G.pl.x,n.z-G.pl.z)>60;n.a.root.visible=!far;if(!far)stepActor(n.a,dt,n.a.root.rotation.y)}}
 
 /* ---------- the illusory wall (strike it to reveal the crypt) ---------- */
@@ -76,7 +80,24 @@ export function interact(it){const s=G.save,pl=G.pl;if(!it)return;
  T[n.id]=1;persist()}
 
 /* ---------- Odric's wares ---------- */
-export const SHOP=[{id:'flaskShard',name:'Flask Shard',desc:'+1 flask charge',price:600,max:2},{id:'shard',name:'Smithing Shard',desc:'Upgrades a weapon',price:350,max:4},
- {id:'tear',name:'Sacred Tear',desc:'Your flask heals more',price:900,max:1},{id:'token',name:'Sellsword\'s Token',desc:'Talisman: +10% damage at full health',price:1200,max:1}];
-export function buy(id){const s=G.save,it=SHOP.find(x=>x.id===id);const n=s.bought[id]||0;if(!it||n>=it.max||s.embers<it.price)return false;s.embers-=it.price;s.bought[id]=n+1;
- if(id==='token')grantTalisman('token');else grantItem({item:id,n:1});persist();return true}
+// Odric's stock: goods, then arms, spells and trinkets. Each entry: price, how many he has, and what it gives.
+const sp=(spell,price)=>({id:'sp_'+spell,kind:'Spell',give:{item:'spell',spell},price,max:1,spell});
+const off=(o,price)=>({id:'o_'+o,kind:'Off hand',give:{item:'offhand',o},price,max:1,off:o});
+const wp=(w,price)=>({id:'w_'+w,kind:'Weapon',give:{item:'weapon',w},price,max:1,wp:w});
+const ar=(armor,price)=>({id:'a_'+armor,kind:'Armour',give:{item:'armor',armor},price,max:1,armor});
+const tl=(t,price)=>({id:'t_'+t,kind:'Talisman',give:{item:'talisman',t},price,max:1,tal:t});
+export const SHOP=[{id:'flaskShard',kind:'Goods',name:'Flask Shard',desc:'+1 flask charge',price:600,max:2},{id:'shard',kind:'Goods',name:'Smithing Shard',desc:'Upgrades a weapon or catalyst',price:350,max:6},
+ {id:'tear',kind:'Goods',name:'Sacred Tear',desc:'Your flask heals more',price:900,max:1},{id:'core',kind:'Goods',name:'Ember Core',desc:'Deepens an art or empowers a spell',price:1400,max:2},
+ wp('dagger',500),wp('saber',700),wp('mace',650),wp('hatchet',550),wp('thunderhook',750),wp('longsword',600),
+ off('buckler',400),off('kite',700),off('glintwand',500),off('pyreseal',500),off('sacredseal',600),off('stormseal',700),off('bloodseal',800),
+ ar('robes',300),ar('leathers',450),ar('sellsword',650),
+ sp('glintdart',400),sp('rimeshard',450),sp('repulse',700),sp('umbrallash',500),sp('flametoss',400),sp('cinderbreath',900),sp('mending',500),sp('radiantspear',550),sp('arcbolt',450),sp('thunderstep',700),sp('bloodlash',500),sp('frostnova',800),
+ {id:'token',kind:'Talisman',name:'Sellsword\'s Token',desc:'Talisman: +10% damage at full health',price:1200,max:1},
+ tl('lens',1100),tl('coal',1100),tl('halo',1100),tl('stormband',1100),tl('bell',1200),tl('clay',900),tl('iron',1300)];
+for(const it of SHOP){if(it.spell){const S=SPELLS[it.spell];it.name=S.name;it.desc=`${SCHOOLS[S.school].name} ${SCHOOLS[S.school].family}, tier ${S.tier}. ${S.desc}`}
+ else if(it.off){it.name=OFFHANDS[it.off].name;it.desc=OFFHANDS[it.off].desc}else if(it.wp){it.name=WEAPONS[it.wp].name;it.desc=WEAPONS[it.wp].desc}
+ else if(it.armor){it.name=ARMOR[it.armor].name;it.desc=ARMOR[it.armor].desc}else if(it.tal){it.name=TALISMANS[it.tal].name;it.desc=TALISMANS[it.tal].desc}}
+// an entry is sold out when bought up, or when it is gear or a spell you already own
+export function owned(it,s=G.save){return it.spell?!!s.spells[it.spell]:it.off?s.offhands[it.off]!==undefined:it.wp?s.weapons[it.wp]!==undefined:it.armor?!!s.armors[it.armor]:it.tal?!!s.talismans[it.tal]:it.id==='token'?!!s.talismans.token:false}
+export function buy(id){const s=G.save,it=SHOP.find(x=>x.id===id);const n=s.bought[id]||0;if(!it||n>=it.max||owned(it)||s.embers<it.price)return false;s.embers-=it.price;s.bought[id]=n+1;
+ if(id==='token')grantTalisman('token');else if(it.give)grantItem(it.give);else grantItem({item:id,n:1});persist();return true}

@@ -14,7 +14,7 @@ import {sweep,inArc,hitPlayer,areaBlow,lineBlow,statusTick,shake,hitstop} from '
 import {glow,burst,zone,shoot,C,ring,makeTrail,trailPush,clearZones,clearShots} from './fx.js';
 import {sfx,say,setMusic} from './audio.js';
 import {fogWalls} from './props.js';
-import {grantWeapon,grantArt,grantTalisman,persist} from './progression.js';
+import {grantWeapon,grantArt,grantTalisman,grantSpell,grantArmor,grantOffhand,persist} from './progression.js';
 import {spawnMinion,clearMinions} from './enemies.js';
 
 const glint=new THREE.Color(5,4.6,3.6),redGlint=new THREE.Color(6,.7,.3);
@@ -31,7 +31,7 @@ const DEFS={
    {clip:'tc2',dur:1.1,hit:[.34,.68],range:3.6,dmg:1.05,poise:30,track:.2,chain:'tc3',noStart:true},
    {clip:'tc3',dur:1.3,hit:[.2,.48],range:3.8,dmg:1.4,poise:45,track:.12,noStart:true},
    {clip:'gs_heavy',dur:1.55,hit:[.38,.6],range:4,dmg:1.6,poise:60,track:.36,w:2},
-   {clip:'gs_over',dur:1.45,hit:[.28,.5],range:4,dmg:1.8,poise:70,track:.34,w:2,quake:{at:.45,r:3.2,phase:2}},
+   {clip:'leap',dur:1.8,hit:[.54,.68],range:4.5,dmg:1.8,poise:70,track:.34,w:2,quake:{at:.7,r:3.2,phase:2}},
    {clip:'leap',dur:2.0,hit:[.54,.68],range:12,minRange:5,dmg:1.6,poise:80,track:.4,leap:3.7,zoneAt:.56,knock:true,w:2},
    {clip:'gs_kick',dur:1.2,hit:[.3,.48],range:2.4,dmg:.6,poise:60,limb:'arc',arc:[2.4,.8],unblockable:true,track:.3,w:1},
    {clip:'gs_slashA',dur:1.4,hit:[.46,.68],range:4,dmg:1.2,poise:40,track:.36,chain:'gs_slashB',phase:2,w:3,fire:true},
@@ -46,7 +46,7 @@ const DEFS={
    {clip:'mu_leap',dur:2.3,hit:[.7,.82],range:13,minRange:4,dmg:1.5,poise:90,limb:'slam',slam:4.2,leap:1.7,knock:true,unblockable:true,track:.45,w:2},
    {id:'grab',clip:'z_bite',dur:1.6,hit:[.3,.5],range:3,dmg:2.1,poise:120,limb:'arc',arc:[3,.7],unblockable:true,knock:true,track:.38,w:1,grab:true},
    {id:'charge',clip:'mu_run',dur:1.9,range:16,minRange:6,dmg:1.3,poise:90,track:.15,w:1.5,charge:7.5,knock:true},
-   {id:'pound',clip:'gs_over',dur:1.8,hit:[.5,.62],range:5,dmg:1.3,poise:80,limb:'slam',slam:5.5,unblockable:true,track:.3,phase:2,w:2,miasma:true}]},
+   {id:'pound',clip:'leap',dur:1.9,hit:[.56,.64],range:5,dmg:1.3,poise:80,limb:'slam',slam:5.5,unblockable:true,track:.3,phase:2,w:2,miasma:true}]},
  vael:{name:'Vael, Choir of Cinders',model:'vael',scale:1.12,weapon:'staff',wscale:1.2,hp:1900,poise:90,dmg:30,embers:5200,caster:true,keep:9,
   arena:'vael',intro:'vael_intro',death:'vael_death',music:'music_keep',
   clips:{idle:'idle',walk:'walk',run:'gs_run',stagger:'stagger',death:'dying',roar:'m_channel'},
@@ -69,22 +69,28 @@ const DEFS={
    {id:'thrusts',clip:'tc3',dur:1.1,hit:[.2,.48],range:3.4,dmg:1.3,poise:40,track:.3,phase:2,w:2,chain:'tc3b'},
    {id:'tc3b',clip:'tc3',dur:1.0,hit:[.2,.48],range:3.4,dmg:1.3,poise:40,track:.3,noStart:true,delay:.3}]},
 };
+// boss resistances: each fight favours some builds and punishes others (multipliers; absent = 1)
+const BRES={warden:{res:{fire:.6,frost:1.2,lightning:1.15,holy:1.1},resB:{bleed:.6,frost:.7}},
+ antler:{res:{holy:1.3,fire:1.3,frost:.55,gravity:1.2,shadow:.8},resB:{bleed:1.2,frost:.3}},
+ vael:{res:{fire:.3,frost:1.4,magic:.8,holy:1.2,phys:1.05},resB:{frost:1.2,bleed:.8}},
+ oriel:{res:{holy:.5,shadow:1.35,blood:1.2,lightning:1.1},resB:{bleed:1.1,frost:.6}}};
+// rewards: each boss gives a weapon or catalyst, an art or a rare tier-3 spell, gear, and an Ember Core
 const REWARDS={
- warden(){grantWeapon('cleaver');grantArt('sunder');G.save.cores++;note('Ember Core',2600);
+ warden(){grantWeapon('cleaver');grantArt('sunder');grantSpell('pyrenova');grantArmor('cinderhide');G.save.cores++;note('Ember Core',2600);
   const r=fogWalls['warden:rubble'];if(r){r.mesh.visible=false;r.wall.on=false}},
- antler(){grantWeapon('gravestaff');grantArt('bloom');G.save.cores++},
- vael(){grantArt('lance');grantTalisman('bead');G.save.cores++},
- oriel(){grantWeapon('oathkeeper');grantArt('ashstep');G.save.cores++},
+ antler(){grantWeapon('gravestaff');grantArt('bloom');grantSpell('wintersheart');grantTalisman('memory');G.save.cores++},
+ vael(){grantArt('lance');grantTalisman('bead');grantSpell('starfall');grantOffhand('umbralwand');G.save.cores++},
+ oriel(){grantWeapon('oathkeeper');grantArt('ashstep');grantSpell('judgment');grantArmor('palecloak');G.save.cores++},
 };
 
 export function spawnBosses(){for(const [id,D] of Object.entries(DEFS)){const a=makeActor(D.model,D.scale);if(D.weapon)enemyWeapon(a,D.weapon,D.wscale);
-  const A=ARENAS[D.arena];const b={id,D,a,team:'foe',big:true,flesh:!!D.flesh,armored:!D.flesh,parryable:id!=='antler',r:.55*D.scale,h:(a.height||1.8),maxHp:D.hp,maxPoise:D.poise,flinchAt:9999,
+  const A=ARENAS[D.arena];const b={id,D,a,name:D.name,res:{...BRES[id]?.res},resB:{...BRES[id]?.resB},team:'foe',big:true,flesh:!!D.flesh,armored:!D.flesh,parryable:id!=='antler',r:.55*D.scale,h:(a.height||1.8),maxHp:D.hp,maxPoise:D.poise,flinchAt:9999,
    x:A.x,z:A.z,y:0,face:0,s:{name:'idle',t:0},trail:makeTrail(D.id==='vael'?C.EMBER:C.TRAIL,10),minions:[],staggerTime:2.2,poiseRegenDelay:5};
   if(id==='oriel'){b.y=CRYPT.floor}
   Object.assign(b,bossApi(b));G.bosses[id]=b;resetBoss(b)}}
 function arenaCenter(b){const A=ARENAS[b.D.arena];return A}
 export function resetBoss(b){const A=arenaCenter(b);const dead=!!G.save?.bosses[b.id];
- Object.assign(b,{x:A.x,z:A.z+(b.id==='warden'?6:b.id==='oriel'?4:0),hp:b.maxHp,poise:b.maxPoise,phase:1,engaged:false,dead,invuln:false,ripT:0,burnT:0,chillT:0,cd:1.5,last:null,s:{name:'idle',t:0}});
+ Object.assign(b,{x:A.x,z:A.z+(b.id==='warden'?6:b.id==='oriel'?4:0),hp:b.maxHp,poise:b.maxPoise,phase:1,engaged:false,dead,invuln:false,ripT:0,burnT:0,chillT:0,bleedB:0,frostB:0,curseT:0,brittleT:0,cd:1.5,last:null,s:{name:'idle',t:0}});
  b.face=b.id==='oriel'?Math.PI:Math.atan2((A.gate?.x??A.x)-b.x,(A.gate?.z??A.z)-b.z);b.y=groundY(b.x,b.z);
  for(const m of b.minions){removeActor(m.a)}b.minions.length=0;
  b.a.root.visible=!dead;setOpacity(b.a,1);b.a.mixer.stopAllAction();b.a.cur=null;b.a.curName='';b.a.ref=null;if(b.a.weapon)b.a.weapon.visible=true;

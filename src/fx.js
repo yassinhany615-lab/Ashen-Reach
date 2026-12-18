@@ -5,7 +5,9 @@ import {clamp,sstep} from './util.js';
 
 const add=THREE.AdditiveBlending;
 export const C={EMBER:new THREE.Color(5,1.9,.5),EMBER2:new THREE.Color(3,.9,.25),ASH:new THREE.Color(1.6,1.2,.9),TRAIL:new THREE.Color(1.5,1.4,1.25),
- TELE:new THREE.Color(3.5,3.2,2.6),DANGER:new THREE.Color(4,.5,.2),GRAVE:new THREE.Color(.8,3,2.6),WARD:new THREE.Color(1.6,2.2,4),BLOOD:new THREE.Color(.9,.12,.08),SPARK:new THREE.Color(4,2.6,1.2)};
+ TELE:new THREE.Color(3.5,3.2,2.6),DANGER:new THREE.Color(4,.5,.2),GRAVE:new THREE.Color(.8,3,2.6),WARD:new THREE.Color(1.6,2.2,4),BLOOD:new THREE.Color(.9,.12,.08),SPARK:new THREE.Color(4,2.6,1.2),
+ ICE:new THREE.Color(1.5,3,4.6),ARC:new THREE.Color(1.4,2.2,4.6),GRAV:new THREE.Color(2.3,1,4.2),SHADE:new THREE.Color(.35,.08,.55),SHADE2:new THREE.Color(1.3,.35,2),
+ HOLY:new THREE.Color(4,3.4,2),BOLT:new THREE.Color(3,3.4,5),BLOODG:new THREE.Color(3,.25,.18)};
 const FX=[];
 // pooled additive sprites
 const pool=[];

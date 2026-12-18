@@ -104,3 +104,38 @@ Written before the overhaul. It records what was wrong, what is kept, and what r
 - **Strafe animation direction** is set from the movement sign; it was not checked frame by frame.
 - **New voice lines were not transcribed** to confirm their wording.
 - **Characters made from pictures are never frustum-culled.** This is deliberate, because their bounds are unreliable. It costs a little with several on screen.
+
+## 7. Magic, classes and progression overhaul
+
+**What was added:**
+- Eleven classes and eight attributes.
+- 34 spells in eight schools (src/spells.js holds the data; src/magic.js holds the behaviour).
+- Catalysts and off-hands, eight armour sets with per-element absorption and weight-based roll classes, and 14 talismans.
+- Per-element enemy resistances, plus status effects: burn, frostbite, bleed, curse and chill.
+- 20 new pickups (spell scrolls and gear), a larger shop, and boss rewards that include tier-3 spells.
+- Eight new school sounds, generated with ElevenLabs (about 64 credits).
+- Two new suites: magic (111 checks) and classes (49 checks).
+
+**Found and fixed along the way:**
+- **The `Great_Sword_Attack` clip swings behind the character on every model.** It was used by the cleaver/rimeblade heavy, the greatsword/hemoblade running attack and two Warden moves, so those moves could not hit anything in front. They now use the jump-attack and leap clips. A regression check measures how far forward every melee move reaches.
+- **A one-handed weapon with no shield blocked as well as a shield.** It now has a weak guard (at most 55% absorption).
+- **Six weapon entries lost their closing brace in an edit.** That broke the module load. Syntax checks now run in module mode (`node --input-type=module --check`).
+
+**Known limits (honest):**
+- **No new animations.**
+  - Mixamo needs an Adobe login, which this environment does not have, so spells reuse the existing 69 clips: cast, throw, kick and leap.
+  - The effects are procedural meshes, particles and lights. They are not authored VFX.
+- **Class bodies are existing NPC and enemy models with a colour tint.** The Gravekeeper is a re-tinted Witch.
+- **Armour does not change how the character looks.**
+- **Bosses ignore summoned shades.** Only regular enemies retarget to them.
+- **The Warden's two leap moves now look alike.**
+- **The dagger, hatchet and mace have short reach (0.55–0.9 m) by design.**
+- **Spell balance was checked by measurement, not by playtesting.**
+  - The magic suite logs per-cast damage against a single dummy with every attribute at 40.
+  - Basic and charged spells deal 13–17 damage per focus point.
+  - Tier-3 spells deal 420–615 per cast, against 92 for Glint Dart.
+  - The balance pass fixed three outliers:
+    - Sanguine Rite dealt 844 for 20 focus, because six homing blades each added heavy bleed. It is now 515.
+    - Judgment dealt 117, because its outer pillars missed a single target and shields blocked the pillars. It is now 614.
+    - Ember Snare's blast was blocked by shields. Spell blasts from below or above now ignore a raised shield; melee area blows can still be blocked.
+- **Frame rate on a real phone with several spell effects active was not measured.**

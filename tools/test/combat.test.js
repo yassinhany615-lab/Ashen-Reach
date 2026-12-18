@@ -5,6 +5,7 @@ const results=[];const ok=(name,cond,detail='')=>{results.push([cond?'PASS':'FAI
 (async()=>{const h=await launch({viewport:{width:960,height:540}});const {page,errors}=h;
  const E=f=>page.evaluate(f);
  await E(()=>{const g=window.__game;localStorage.clear();g.begin('vanguard');g.G.paused=true});
+ await E(async()=>{window.__Pg=await import('/src/progression.js')});
  // helpers inside the page
  await E(()=>{const g=window.__game,G=g.G;window.T={
   run(n,dt=1/30){for(let i=0;i<n;i++)g.step(dt)},
@@ -49,9 +50,9 @@ const results=[];const ok=(name,cond,detail='')=>{results.push([cond?'PASS':'FAI
   g.input.held.guard=true;T.run(2);pl.parryT=0;const st0=pl.st;const c=C.hitPlayer({dmg:30,poise:20,from,melee:true});const hp2=pl.hp,st1=pl.st;
   g.input.held.guard=false;T.run(20);g.input.held.guard=true;T.run(1);const d=C.hitPlayer({dmg:30,poise:20,from,melee:true,att:{onParried(){window.__parried=1}}});g.input.held.guard=false;T.run(30);
   const e=C.hitPlayer({dmg:30,poise:20,from,melee:true,unblockable:true});
-  return {a,b,dmgTaken:hp0-hp1,c,chip:hp1-hp2,stCost:st0-st1,d,parried:!!window.__parried,e}});
+  return {a,b,dmgTaken:hp0-hp1,abs:window.__Pg?window.__Pg.absorb('phys'):null,c,chip:hp1-hp2,stCost:st0-st1,d,parried:!!window.__parried,e}});
  ok('i-frames avoid a blow',guard.a==='dodged');
- ok('an unguarded blow lands',guard.b==='hit'&&guard.dmgTaken>=29,`took ${guard.dmgTaken}`);
+ ok('an unguarded blow lands, less what the armour absorbs',guard.b==='hit'&&Math.abs(guard.dmgTaken-Math.round(30*(1-guard.abs)))<=1,`took ${guard.dmgTaken} of 30 (armour absorbs ${Math.round(guard.abs*100)}%)`);
  ok('guarding blocks most damage, costs stamina',guard.c==='blocked'&&guard.chip<10&&guard.stCost>15,`chip ${guard.chip}, stamina ${guard.stCost.toFixed(0)}`);
  ok('raising the guard just in time parries',guard.d==='parried'&&guard.parried);
  ok('red-glint attacks ignore the guard',guard.e==='hit');

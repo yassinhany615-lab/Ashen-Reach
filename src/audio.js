@@ -3,7 +3,7 @@
 import {$} from './util.js';
 export let AC=null;let master,sfxBus,musicBus,ambBus,voiceBus,NOISE=null;
 export const audioState={voice:true,music:.55,sfx:1};
-const BUF={};const FILES=['swing_light','swing_heavy','hit_flesh','hit_heavy','hit_armor','block','parry','roll','step','step_water','roar_beast','roar_boss','cast',
+const BUF={};const FILES=['frost','zap','holy','shade','blood','gravity','summon','breath','swing_light','swing_heavy','hit_flesh','hit_heavy','hit_armor','block','parry','roll','step','step_water','roar_beast','roar_boss','cast',
  'explode','heal','levelup','beacon','death','groan','pickup','crumble','bolt','gate','grab','growl','wind','marsh','fire'];
 // music is streamed through a media element rather than decoded: three 3-minute stereo tracks would be ~190 MB of PCM on a phone
 const STREAMED=new Set(['music_explore','music_boss','music_keep']);

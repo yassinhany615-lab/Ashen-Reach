@@ -4,13 +4,13 @@
 // attack token) → attack (wind-up with a glint, live window, recovery) → back to chase/circle.
 // Reactions: flinch (strong enough blow) · stagger (poise broken: open to a riposte) · dead. Leashed to home.
 // At most two enemies attack at once; the rest circle and wait.
-import {THREE} from './core.js';
+import {THREE,glowTex} from './core.js';
 import {G,later} from './state.js';
 import {makeActor,play,drive,stepActor,naturalSpeed,setOpacity,removeActor,MODELS} from './assets.js';
 import {enemyWeapon} from './weapons.js';
 import {groundY,moveBody,regionAt,ARENAS} from './world.js';
 import {angDiff,clamp,seeded} from './util.js';
-import {sweep,inArc,hitPlayer,areaBlow,statusTick} from './combat.js';
+import {sweep,inArc,hitPlayer,hitTarget,areaBlow,statusTick} from './combat.js';
 import {glow,burst,zone,shoot,C,ring} from './fx.js';
 import {sfx} from './audio.js';
 import {pathX} from './world.js';
@@ -58,6 +58,25 @@ export const ARCH={
    {clip:'m_heavy',dur:1.5,cast:.65,range:14,minRange:4,dmg:.75,poise:10,track:.5,bolt:{speed:10,home:.6,n:3,spread:.3}},
    {clip:'m_bloom',dur:1.9,cast:.4,range:10,minRange:3,dmg:1.3,poise:30,track:.4,pillar:{r:1.8,delay:1}}]},
 };
+/* ---------- resistances ----------
+   Damage-kind multipliers (absent = 1) and buildup multipliers. Each type has something it fears and something it shrugs off,
+   so no single build walks through every region. undead: holy and fire sear them. */
+export const RES={
+ hollow:{res:{holy:1.5,fire:1.3,shadow:.75,frost:.9},resB:{bleed:1.2},undead:true},
+ hollowSword:{res:{holy:1.5,fire:1.3,shadow:.75,frost:.9},resB:{bleed:1.2},undead:true},
+ ravager:{res:{fire:1.2,frost:1.25,shadow:.8,phys:1.05},resB:{bleed:1.5,frost:1.2}},
+ knight:{res:{phys:.85,lightning:1.35,magic:1.1,fire:.9,gravity:1.15},resB:{bleed:.5}},
+ guard:{res:{fire:.35,frost:1.45,lightning:1.2,phys:.85},resB:{frost:1.3,bleed:.6}},
+ brute:{res:{phys:.9,fire:.6,frost:1.3,gravity:1.35,holy:.9},resB:{bleed:1.2}},
+ acolyte:{res:{fire:.3,frost:1.5,shadow:1.2,holy:1.2,magic:.85},resB:{frost:1.3}},
+};
+// elites: a few named, tougher foes with an affinity — their own resistances and an effect on their blows
+export const ELITES={
+ frost:{name:'Frostbound',color:'#8fd8ff',res:{frost:.25,fire:1.35},resB:{frost:0},onHit:{chill:true}},
+ ember:{name:'Ashen',color:'#ff8a3a',res:{fire:.25,frost:1.35},onHit:{burn:true}},
+ blood:{name:'Bloodmad',color:'#ff3030',res:{blood:.5,holy:1.2},resB:{bleed:0},leech:.3},
+ storm:{name:'Stormtouched',color:'#ffe680',res:{lightning:.25,phys:.9},speed:1.2},
+};
 // regional strength: health and damage multipliers, and embers
 export const REGION_K={hollow:1,bridge:1.25,crypt:1.55,keep:1.75,graves:2};
 
@@ -85,15 +104,23 @@ const SPAWNS=[
 const glint=new THREE.Color(5,4.6,3.6),redGlint=new THREE.Color(6,.7,.3);
 let tokens=0;
 
-export function spawnAll(){for(const sp of SPAWNS){const A=ARCH[sp.type];const e=makeEnemy(sp,A);G.enemies.push(e)}}
+// which spawns are elites: chosen by region so each later region holds a few (stable across loads)
+const ELITE_PICK={bridge:['storm','frost'],graves:['frost','blood','frost'],keep:['ember','blood','ember','storm'],crypt:['blood']};
+export function spawnAll(){const n={};for(const sp of SPAWNS){const A=ARCH[sp.type];const r=regionAt(sp.x,sp.z),list=ELITE_PICK[r];
+  if(list&&!A.big&&sp.type!=='acolyte'){n[r]=(n[r]||0)+1;if(n[r]%3===2&&!sp.elite&&list.length)sp.elite=list[(n[r]/3|0)%list.length]}
+  const e=makeEnemy(sp,A);G.enemies.push(e)}}
 function makeEnemy(sp,A){const R=seeded(Math.round(sp.x*13+sp.z*7)+11),model=A.models[(R()*A.models.length)|0],scale=(A.scale||1)*(.95+R()*.1);
  const a=makeActor(model,scale);if(A.weapon)enemyWeapon(a,A.weapon,A.wscale||1);
  const region=regionAt(sp.x,sp.z),K=REGION_K[region]||1;
  const e={team:'foe',type:sp.type,A,a,model,home:{x:sp.x,z:sp.z},spawn:sp,region,K,r:A.r*scale/(A.scale||1),h:(MODELS[model].height||1.8)*scale,
   big:!!A.big,armored:!!A.armored,flesh:A.flesh!==false,parryable:!!A.parryable,maxHp:Math.round(A.hp*K),maxPoise:A.poise,flinchAt:A.flinch,maxGuard:A.guard||0,
   x:0,y:0,z:0,face:0,s:{name:'idle',t:0},dead:false,active:true,staggerTime:1.7,poiseRegenDelay:3};
+ const R0=RES[sp.type]||{};e.res={...R0.res};e.resB={...R0.resB};e.undead=!!R0.undead;e.name=A.name;e.embK=1;
+ const El=sp.elite&&ELITES[sp.elite];
+ if(El){e.elite=sp.elite;e.name=El.name+' '+A.name;Object.assign(e.res,El.res);Object.assign(e.resB,El.resB||{});e.maxHp=Math.round(e.maxHp*1.6);e.maxPoise=Math.round(e.maxPoise*1.3);e.embK=2.5;e.speedK=El.speed||1;
+  const g=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:El.color,blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.55}));g.scale.set(1.6/scale,2.6/scale,1);g.position.y=.95/scale;a.root.add(g);e.aura=g}
  Object.assign(e,enemyApi(e));reset(e);return e}
-export function reset(e){Object.assign(e,{x:e.home.x,z:e.home.z,y:groundY(e.home.x,e.home.z),face:Math.random()*6.28,hp:e.maxHp,poise:e.maxPoise,guardHP:e.maxGuard,dead:false,active:true,
+export function reset(e){Object.assign(e,{bleedB:0,frostB:0,curseT:0,brittleT:0,burnT:0,chillT:0,target:null,x:e.home.x,z:e.home.z,y:groundY(e.home.x,e.home.z),face:Math.random()*6.28,hp:e.maxHp,poise:e.maxPoise,guardHP:e.maxGuard,dead:false,active:true,
   burnT:0,chillT:0,ripT:0,hyper:false,guarding:false,cd:1+Math.random(),aggro:false,s:{name:'idle',t:Math.random()*3}});
  if(e.hasToken){tokens--;e.hasToken=false}e.a.root.visible=true;setOpacity(e.a,1);e.a.ref=null;e.a.curName='';e.a.mixer.stopAllAction();e.a.cur=null;
  if(e.a.weapon)e.a.weapon.visible=true;play(e.a,e.A.clips.idle).time=Math.random()*2}
@@ -130,8 +157,10 @@ export function updateEnemies(dt){const pl=G.pl;
  for(const e of G.enemies){const far=Math.hypot(e.x-pl.x,e.z-pl.z);
   // dormant far away: hidden, not simulated
   const awake=far<70||e.aggro;e.a.root.visible=awake&&!(e.dead&&e.s.t>4.6);if(!awake||e.dead&&e.s.t>4.6){if(e.dead&&e.s.t<=4.6)e.s.t+=dt;continue}
-  think(e,dt,pl,far);
-  const rm=stepActor(e.a,e.chillT>0?dt*.72:dt,e.face);
+  // summoned shades draw foes off you: an enemy turns on one that is closer than you
+  let tgt=pl,td=far;if(G.allies?.length){for(const al of G.allies){if(al.dead)continue;const d=Math.hypot(al.x-e.x,al.z-e.z);if(d<12&&d<td*.85){tgt=al;td=d}}}
+  e.target=tgt;think(e,dt,tgt,td);
+  const rm=stepActor(e.a,(e.chillT>0?dt*.72:dt)*(e.speedK||1),e.face);
   if((rm.dx||rm.dz)&&e.s.name!=='dead'||e.s.name==='dead'&&e.s.t<1.5)moveBody(e,rm.dx,rm.dz,e.big?.9:1.15);
   if(!e.dead)statusTick(e,dt);
   e.y+=(groundY(e.x,e.z)-e.y)*Math.min(1,dt*14);e.a.root.position.set(e.x,e.y,e.z);e.a.root.rotation.y=e.face;
@@ -193,11 +222,12 @@ function attackTick(e,s,dt,pl,d,toPl){const atk=s.atk,f=s.t/s.dur;e.guarding=fal
  const dm=e.A.dmg*e.K;
  if(atk.hit){const live=f>=atk.hit[0]&&f<=atk.hit[1];
   if(live&&!s.swung){s.swung=true;sfx(atk.dmg>=1.3?'swing_heavy':'swing_light',{pos:e,rate:e.big?.75:1})}
-  if(live&&!pl.dead){const info={dmg:dm*atk.dmg,poise:atk.poise,from:{x:e.x,z:e.z},att:e,melee:true,heavy:atk.dmg>=1.3,knock:atk.knock,unblockable:atk.unblockable};
-   if(atk.limb==='arc'){if(!s.hitSet.has(pl)&&inArc(e,pl,atk.arc[0],atk.arc[1])){s.hitSet.add(pl);hitPlayer({...info,at:{x:pl.x,y:pl.y+1.1,z:pl.z}})}}
+  if(live&&!pl.dead){const El=e.elite&&ELITES[e.elite];const info={dmg:dm*atk.dmg*(e.curseT>0?.8:1),poise:atk.poise,from:{x:e.x,z:e.z},att:e,melee:true,heavy:atk.dmg>=1.3,knock:atk.knock,unblockable:atk.unblockable,...(El?.onHit||{})};
+   if(El?.leech&&!s.leeched){s.leeched=true;e.hp=Math.min(e.maxHp,e.hp+dm*atk.dmg*El.leech)}
+   if(atk.limb==='arc'){if(!s.hitSet.has(pl)&&inArc(e,pl,atk.arc[0],atk.arc[1])){s.hitSet.add(pl);hitTarget(pl,{...info,at:{x:pl.x,y:pl.y+1.1,z:pl.z}})}}
    else if(atk.limb==='slam'){if(!s.slammed){s.slammed=true;const x=e.x+Math.sin(e.face)*1.4,z=e.z+Math.cos(e.face)*1.4;burst(x,groundY(x,z)+.2,z,2);ring(x,groundY(x,z)+.1,z,atk.slam,C.EMBER,.5,1.5);sfx('explode',{pos:e});G.shake=Math.max(G.shake,.5*Math.max(0,1-d/14));
      areaBlow(x,z,atk.slam,[pl],info)}}
-   else sweep(e,s,[pl],(t,p)=>hitPlayer({...info,at:{x:p.x,y:p.y,z:p.z}}),{which:atk.limb,reach:(atk.reach||0)+.08})}
+   else sweep(e,s,[pl],(t,p)=>hitTarget(pl,{...info,at:{x:p.x,y:p.y,z:p.z}}),{which:atk.limb,reach:(atk.reach||0)+.08})}
   else s.prev=null}
  if(atk.cast&&!s.cast&&f>=atk.cast){s.cast=true;cast(e,atk,dm,pl)}
  if(s.t>=s.dur){const next=atk.chain&&e.A.attacks.find(a=>(a.id||a.clip)===atk.chain);

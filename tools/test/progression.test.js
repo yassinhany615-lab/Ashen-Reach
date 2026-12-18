@@ -20,8 +20,8 @@ const results=[];const ok=(name,cond,detail='')=>{results.push([cond?'PASS':'FAI
   const started=pl.s.name==='art'&&pl.s.id===id,cd=pl.cds[id]||0,fpCost=fp0-pl.fp;let buff=0;
   // riposte: the stance answers an enemy blow with a counter
   if(id==='riposte'){T.run(6);(pl.onParry||pl.api?.onParry)?.call(pl,e)}
-  for(let i=0;i<(id==='ward'?240:150);i++){T.run(1);buff=Math.max(buff,pl.buffs.ward||0,pl.buffs.warcry||0)}
-  return {started,cd,fpCost,dmg:5000-e.hp,buff,heal:pl.hp-hp0,moved:Math.hypot(pl.x+3,pl.z-22),pushed:Math.hypot(e.x-e.home.x,e.z-e.home.z),state:pl.s.name}},[id,rank]);
+  let endPush=0,mark=null;for(let i=0;i<(id==='ward'?240:150);i++){const w0=pl.buffs.ward||0;const ex=e.x,ez=e.z;T.run(1);buff=Math.max(buff,pl.buffs.ward||0,pl.buffs.warcry||0);if(w0>0&&!(pl.buffs.ward>0))mark={x:ex,z:ez,i};if(mark&&i===mark.i+12)endPush=Math.hypot(e.x-mark.x,e.z-mark.z)}
+  return {started,cd,fpCost,dmg:5000-e.hp,buff,heal:pl.hp-hp0,moved:Math.hypot(pl.x+3,pl.z-22),pushed:id==='ward'?endPush:Math.hypot(e.x-e.home.x,e.z-e.home.z),state:pl.s.name}},[id,rank]);
  await E(async()=>{window.__P=await import('/src/progression.js')});const R={};
  for(const id of ARTS){R[id]=[await cast(id,1),await cast(id,3)];const [a,b]=R[id];
   ok(`${id}: casts, costs focus and goes on cooldown`,a.started&&a.fpCost>0&&a.cd>0,`focus ${a.fpCost}, cooldown ${a.cd}s`);

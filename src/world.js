@@ -105,6 +105,27 @@ export const PICKUPS=[
  {id:'p_core1',x:-44,z:84,item:'core',n:1,hint:'the crypt'},
  {id:'p_ward',x:-176,z:118,item:'art',art:'ward'},
  {id:'p_shard6',x:-24,z:240,item:'shard',n:2},
+ // spell scrolls, gear and talismans: off the main road, in side rooms and behind the illusory wall
+ {id:'p_sp_hex',x:30,z:60,item:'spell',spell:'hex'},
+ {id:'p_sp_mirrorveil',x:-96,z:40,item:'spell',spell:'mirrorveil'},
+ {id:'p_t_swift',x:-80,z:18,item:'talisman',t:'swift'},
+ {id:'p_sp_arcanevolley',x:-12,z:140,item:'spell',spell:'arcanevolley'},
+ {id:'p_sp_gravitywell',x:-40,z:82,item:'spell',spell:'gravitywell',hint:'the crypt'},
+ {id:'p_sp_crimsonrite',x:-38,z:76,item:'spell',spell:'crimsonrite',hint:'behind the crypt\'s false wall'},
+ {id:'p_t_fang',x:-48,z:80,item:'talisman',t:'fang'},
+ {id:'p_sp_collapse',x:-146,z:54,item:'spell',spell:'collapse'},
+ {id:'p_sp_hemorrhage',x:-128,z:30,item:'spell',spell:'hemorrhage'},
+ {id:'p_hemoblade',x:-158,z:36,item:'weapon',w:'hemoblade'},
+ {id:'p_oathplate',x:-146,z:70,item:'armor',armor:'oathplate'},
+ {id:'p_sp_eventhorizon',x:-166,z:120,item:'spell',spell:'eventhorizon'},
+ {id:'p_sp_sanctuary',x:-10,z:210,item:'spell',spell:'sanctuary'},
+ {id:'p_sp_stormcall',x:20,z:232,item:'spell',spell:'stormcall'},
+ {id:'p_sexton',x:-30,z:228,item:'weapon',w:'sextonstaff'},
+ {id:'p_sp_staticblade',x:46,z:250,item:'spell',spell:'staticblade'},
+ {id:'p_sp_soulsiphon',x:-20,z:284,item:'spell',spell:'soulsiphon'},
+ {id:'p_sp_glacialwall',x:34,z:310,item:'spell',spell:'glacialwall'},
+ {id:'p_rimeblade',x:-36,z:296,item:'weapon',w:'rimeblade'},
+ {id:'p_rimeplate',x:26,z:296,item:'armor',armor:'rimeplate'},
 ];
 /* ---------- illusory walls: struck, they crumble away ---------- */
 export const SECRET_WALLS=[{id:'crypt',x:-40,z:61.2,w:4,h:3.4,ry:0}];
