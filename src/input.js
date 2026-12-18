@@ -41,6 +41,10 @@ const endP=e=>{if(joy&&e.pointerId===joy.id){joy=null;input.mx=input.my=0;restSt
  if(look&&e.pointerId===look.id){const dx=e.clientX-look.sx,dt=now()-look.t;if(input.locked&&dt<.3&&Math.abs(dx)>50)press(dx>0?'switchR':'switchL');look=null}};
 canvas.addEventListener('pointerup',endP);canvas.addEventListener('pointercancel',endP);
 addEventListener('resize',()=>{if(!joy)restStick()});
+// focus lost or app backgrounded: key-ups and pointer-ups that happen elsewhere never arrive, so release everything held
+export function releaseAll(){for(const k in keys)keys[k]=false;for(const k in input.held)input.held[k]=false;joy=null;look=null;input.mx=input.my=0;input.camDX=input.camDY=0;if(input.playing)restStick()}
+addEventListener('blur',releaseAll);document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll()});
+canvas.addEventListener('lostpointercapture',e=>{if(joy&&e.pointerId===joy.id){joy=null;input.mx=input.my=0;restStick()}if(look&&e.pointerId===look.id)look=null});
 // on-screen buttons
 const BTN={bA:'attack',bH:'heavy',bR:'roll',bB:'guard',bF:'flask',bL:'lock',bI:'interact',bS1:'s1',bS2:'s2',bCyS:'cycleSpell',bCyA:'cycleArt'};
 const HELDBTN={bS1:'tS1',bS2:'tS2'};
@@ -54,22 +58,29 @@ $('menuBtn')?.addEventListener('click',()=>press('pause'));
    R3 lock on · right stick flick switches target · Options pause · touchpad/Create opens the menu */
 export const GP={on:false,mx:0,my:0,rx:0,ry:0,prev:[],pad:null,blocked:false,seen:false,flick:0};
 const GPMAP={5:'attack',7:'heavy',1:'roll',2:'flask',6:'s1',3:'s2',0:'interact',10:'lock',11:'lock',9:'pause',8:'menu',16:'menu',17:'menu',12:'cycleSpell',13:'cycleArt'};
-const dz=v=>Math.abs(v)<.16?0:(v-Math.sign(v)*.16)/.84;
+// radial dead zone per stick: worn sticks often rest at 0.1-0.2 off centre, and an axial dead zone lets that through as drift
+const DZ=.22;const stickOf=(x,y)=>{const l=Math.hypot(x,y);if(l<DZ)return [0,0];const k=Math.min(1,(l-DZ)/(1-DZ))/l;return [x*k,y*k]};
+// which axes are the sticks. Standard mapping: 0-3. Otherwise (e.g. a DualSense some browsers do not map) triggers and the
+// d-pad hat are axes too, resting at -1 or above 1, so they would turn the camera or walk on their own. Axes are read
+// at rest the first time a pad is seen; any that rest away from centre are not sticks, and the rest pair up in order.
+const LAYOUT=new Map();
+function stickAxes(g){if(g.mapping==='standard')return [0,1,2,3];const key=g.index+'|'+g.id;let L=LAYOUT.get(key);
+ if(!L){const sticks=[];g.axes.forEach((v,i)=>{if(Math.abs(v||0)<.5)sticks.push(i)});L=[sticks[0],sticks[1],sticks[2],sticks[3]];LAYOUT.set(key,L)}return L}
 export function pollPad(menuNav){let pads=[];try{pads=navigator.getGamepads?[...navigator.getGamepads()]:[]}catch(e){if(!GP.blocked){GP.blocked=true;const h=document.createElement('div');h.textContent='This viewer blocks game controllers. Touch and keyboard still work.';h.style.color='#d9b46a';$('help')?.append(h)}return}
  const g=pads.find(p=>p&&p.connected&&p.mapping==='standard')||pads.find(p=>p&&p.connected);GP.pad=g||null;
  if(!g){if(GP.on){GP.on=false;document.body.classList.remove('gp')}GP.mx=GP.my=GP.rx=GP.ry=0;GP.prev=[];return}
  const b=g.buttons.map(x=>!!x&&(x.pressed||x.value>.5)),ax=g.axes;
- GP.mx=dz(ax[0]||0);GP.my=dz(ax[1]||0);GP.rx=dz(ax[2]||0);GP.ry=dz(ax[3]||0);
+ const A=stickAxes(g),at=i=>i===undefined?0:(ax[i]||0);[GP.mx,GP.my]=stickOf(at(A[0]),at(A[1]));[GP.rx,GP.ry]=stickOf(at(A[2]),at(A[3]));
  if(!GP.on&&(b.some(Boolean)||GP.mx||GP.my)){GP.on=true;input.mode='pad';document.body.classList.add('gp');if(!GP.seen){GP.seen=true;window.__note?.('Controller connected',2200)}}
  const pr=i=>b[i]&&!GP.prev[i];
  if(menuNav&&menuNav(pr,b)){GP.prev=b;return}
  for(const[i,a]of Object.entries(GPMAP))if(pr(+i))press(a);
  input.held.gpGuard=!!b[4];input.held.gpRoll=!!b[1];input.held.gpS1=!!b[6];input.held.gpS2=!!b[3];
  // a quick flick of the right stick while locked on switches target
- if(input.locked){if(Math.abs(ax[2]||0)>.85&&GP.flick===0){press((ax[2]>0)?'switchR':'switchL');GP.flick=1}else if(Math.abs(ax[2]||0)<.3)GP.flick=0}
+ if(input.locked){if(Math.abs(GP.rx)>.8&&GP.flick===0){press((GP.rx>0)?'switchR':'switchL');GP.flick=1}else if(Math.abs(GP.rx)<.3)GP.flick=0}
  GP.prev=b}
 export function rumble(ms,k){try{GP.on&&GP.pad?.vibrationActuator?.playEffect('dual-rumble',{duration:ms,strongMagnitude:k,weakMagnitude:Math.min(1,k*1.4)})}catch(e){}}
-addEventListener('gamepaddisconnected',()=>{GP.on=false;document.body.classList.remove('gp');window.__note?.('Controller disconnected',2200)});
+addEventListener('gamepaddisconnected',()=>{LAYOUT.clear();GP.on=false;document.body.classList.remove('gp');window.__note?.('Controller disconnected',2200)});
 addEventListener('pointerdown',e=>{if(GP.on&&e.pointerType!=='mouse'){GP.on=false;document.body.classList.remove('gp');restStick()}},true);
 
 // the merged movement vector and camera deltas for this frame

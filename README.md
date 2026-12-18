@@ -112,6 +112,7 @@ Install with `npm install`. The tests use Playwright's Chromium in headless mode
 | `node tools/test/magic.test.js` | Every spell casts, pays its cost, does its job (damage, heal, buff, summon, wall, teleport) and ends; gating, scaling, resistances (111) |
 | `node tools/test/classes.test.js` | All eleven classes start, attack, use their starting ability and reload from a save; equip load, hybrids, melee reach of every move, save migration (49) |
 | `node tools/test/input.test.js` | Keyboard, a simulated controller and real touch events drive movement, attacks, roll, guard, camera and menus (17) |
+| `node tools/test/idle.test.js` | With nothing touched nothing moves: a controller without the standard mapping (triggers resting at −1), a worn stick resting off-centre, keys held when the window loses focus, the touch stick when the app is backgrounded (11) |
 | `npm run perf` | Simulation ms per step and draw calls / triangles per frame at nine locations, against mid-range-phone budgets |
 
 The headless browser draws on the CPU, at about 1–2 frames per second, so tests measure in game time rather than wall-clock time, and the perf probe does not report fps.

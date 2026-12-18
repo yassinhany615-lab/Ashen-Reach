@@ -139,3 +139,12 @@ Written before the overhaul. It records what was wrong, what is kept, and what r
     - Judgment dealt 117, because its outer pillars missed a single target and shields blocked the pillars. It is now 614.
     - Ember Snare's blast was blocked by shields. Spell blasts from below or above now ignore a raised shield; melee area blows can still be blocked.
 - **Frame rate on a real phone with several spell effects active was not measured.**
+
+## 8. "The character keeps moving without input"
+
+- **Reproduced in tests, not on the owner's device.** With no input source at all, every class stands perfectly still, measured over 6 s of game time per class. The movement came from input that stayed active:
+  - **Controllers the browser does not map as "standard" (the cause most likely to match the report).** Some browsers report a DualSense this way, over Bluetooth for example. The game fell back to such a pad and read axes 0–3 as the two sticks. On those pads the L2/R2 triggers are axes resting at −1, so the camera turned by itself every frame. On other layouts the character would also walk. Now the axes are read at rest when the pad is first seen; any axis resting away from centre (triggers, the d-pad hat) is ignored, and the rest pair up as the left and right sticks.
+  - **Worn sticks.** The dead zone was 0.16 per axis, so a stick resting at 0.17 leaked through as slow drift. It is now a radial dead zone of 0.22 per stick.
+  - **Keys held when the window loses focus.** A key released while the game was in the background stayed held, so the character kept walking or turning. All keys and buttons are now released on blur.
+  - **The touch stick when the app is backgrounded.** It also stayed held, because no finger-up event ever arrived. It is now released when the page is hidden or loses pointer capture.
+- **The new suite tools/test/idle.test.js covers all four cases.** It failed 9 of 11 checks before the fix and passes all 11 after it.
