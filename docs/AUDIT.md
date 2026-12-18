@@ -67,3 +67,40 @@ Written before the overhaul. It records what was wrong, what is kept, and what r
 5. **Enemies and bosses.** Six enemy archetypes with distinct behaviour, an attack-token system so groups take turns, and four bosses with phases, telegraphed attacks and unique rewards.
 6. **Presentation.** Blade trails, directional impact sparks, hit flashes, damage numbers, camera punch, boss intro cards and letterboxing. Recorded-style sound effects and music, region ambience, and footsteps.
 7. **Testing.** Automated playthrough tests for each system, plus touch, gamepad and keyboard tests and screenshots at phone and desktop sizes.
+
+## 6. Outcome (after the overhaul)
+
+### What happened to each finding
+
+| Finding | What was done | How it is checked |
+|---|---|---|
+| Feet slide; attacks barely move | Root motion is taken from each clip's hip track. Looping clips play at ground speed ÷ the clip's natural speed. | combat.test.js measures travel per move. |
+| Hits feel random | The blade (or a claw, forearm to hand) is swept between frames and tested against capsules, once per target per swing. | combat.test.js: hits land inside the window and miss outside it. |
+| Unresponsive combat | The player is a state machine with buffered inputs. Moves have startup, active, recovery and cancel windows, and stamina gates every action. | combat.test.js, input.test.js. |
+| Wrong idles, folding deaths | Armed idles per weapon; deaths keep their travel. Static Mixamo clips were replaced. | Contact-sheet screenshots, reviewed by eye. |
+| Squashed picture, cramped UI | The canvas is sized from its on-screen box every frame. The HUD is rebuilt for portrait and landscape, and centred text sits in one column so items can't overlap. | ui.test.js at four screen sizes. |
+| No progression | Attributes, levelling, weapon upgrades, eight arts with three ranks, talismans, shop and quests. | progression.test.js. |
+| One encounter | Five regions, seven enemy types, four bosses, six beacons, 17 pickups and a secret wall. | world.test.js plays every boss to phase 2 and the reward. |
+| Thin audio | Recorded effects and ambience, three music loops, 17 voice lines normalised to about −18 LUFS, positional panning and an overlap cap. | audio.test.js. |
+
+### Found and fixed during the final test pass
+
+- **The keep's chasm cut through Vael's arena.** It sat below the kill plane, so the player died on arrival.
+- **Haldric never attacked.** He strafed just out of range.
+- **Vael's echoes crashed the game.**
+- **The shield lay flat at the waist.**
+- **The HDR sun bloomed into a full-screen white haze.**
+- **Leaping Sunder did 0 damage to shielded knights.** A guard break now deals half damage.
+- **Overlapping centre text and a landscape boss bar over the health bars.**
+- **Static scenery used one draw call per piece.**
+  - The fix: 388 boxes and 95 cylinders are merged per material and per 40 m cell.
+  - Scattered trees, rocks and grass are now split into 128 m cells, so they can be frustum-culled.
+  - Measured per frame, shadows and post-processing included: about 330 → 200 draw calls on the Hollow road, and 150–300 across the map.
+
+### Not verified, and known limits
+
+- **Frame rate on a real phone was not measured.** The tests run a CPU-rendered browser, so `npm run perf` reports proxies instead: simulation time per step (0.3–1.6 ms on this machine) and draw calls and triangles per frame (≤ 300 calls, ≤ 0.66 M triangles), against mid-range budgets.
+- **The witch's staff is held horizontally at idle.** The Mixamo idle has no staff pose.
+- **Strafe animation direction** is set from the movement sign; it was not checked frame by frame.
+- **New voice lines were not transcribed** to confirm their wording.
+- **Characters made from pictures are never frustum-culled.** This is deliberate, because their bounds are unreliable. It costs a little with several on screen.

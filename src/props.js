@@ -15,8 +15,8 @@ export const beaconMeshes=[];
 function worldUV(g,s=2.5){const p=g.attributes.position,n=g.attributes.normal,uv=g.attributes.uv;for(let i=0;i<p.count;i++){const ax=Math.abs(n.getX(i)),ay=Math.abs(n.getY(i)),az=Math.abs(n.getZ(i)),x=p.getX(i),y=p.getY(i),z=p.getZ(i);
  if(ay>=ax&&ay>=az)uv.setXY(i,x/s,z/s);else if(ax>=az)uv.setXY(i,z/s,y/s);else uv.setXY(i,x/s,y/s)}uv.needsUpdate=true;return g}
 function scaleUV(g,su,sv){const uv=g.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*su,uv.getY(i)*sv);return g}
-export const box=(w,h,d,mat,x,y,z,ry=0,cast=true)=>{const b=new THREE.Mesh(worldUV(new THREE.BoxGeometry(w,h,d)),mat);b.position.set(x,y,z);b.rotation.y=ry;b.castShadow=cast;b.receiveShadow=true;scene.add(b);return b};
-export const cyl=(r1,r2,h,mat,x,y,z,seg=10)=>{const c=new THREE.Mesh(scaleUV(new THREE.CylinderGeometry(r1,r2,h,seg),Math.max(1,Math.round(r1*2.5)),h/2.5),mat);c.position.set(x,y,z);c.castShadow=c.receiveShadow=true;scene.add(c);return c};
+export const box=(w,h,d,mat,x,y,z,ry=0,cast=true)=>{const b=new THREE.Mesh(worldUV(new THREE.BoxGeometry(w,h,d)),mat);b.position.set(x,y,z);b.rotation.y=ry;b.castShadow=cast;b.receiveShadow=true;b.userData.batch=true;scene.add(b);return b};
+export const cyl=(r1,r2,h,mat,x,y,z,seg=10)=>{const c=new THREE.Mesh(scaleUV(new THREE.CylinderGeometry(r1,r2,h,seg),Math.max(1,Math.round(r1*2.5)),h/2.5),mat);c.position.set(x,y,z);c.castShadow=c.receiveShadow=true;c.userData.batch=true;scene.add(c);return c};
 function column(x,z,h,mat=M.stone){const y=terrainH(x,z);cyl(.55,.65,h,mat,x,y+h/2,z,12);box(1.5,.35,1.5,mat,x,y+.17,z);if(h>4)box(1.4,.3,1.4,mat,x,y+h+.15,z);addCircle(x,z,.75)}
 // a straight wall from a to b with a collider; `broken` knocks random notches out of the top
 function wallLine(ax,az,bx,bz,h,mat=M.stone,th=.9,broken=0){const len=Math.hypot(bx-ax,bz-az),ry=Math.atan2(bx-ax,bz-az)+Math.PI/2,n=Math.max(1,Math.round(len/3));
@@ -27,11 +27,14 @@ function wallLine(ax,az,bx,bz,h,mat=M.stone,th=.9,broken=0){const len=Math.hypot
 function rockGeo(seed){let g=new THREE.IcosahedronGeometry(1,isTouch?3:4);g.deleteAttribute('normal');g=mergeVertices(g);const p=g.attributes.position;
  for(let i=0;i<p.count;i++){const v=new THREE.Vector3().fromBufferAttribute(p,i);const n=fbm(v.x*1.1+seed,v.z*1.1+v.y*1.3,5);const c=Math.abs(vn(v.x*3+seed,v.y*3)-.5)*.25;v.multiplyScalar(.7+n*.7-c);v.y*=.68;if(v.y<-.2)v.y=-.2+(v.y+.2)*.3;p.setXYZ(i,v.x,v.y,v.z)}
  g.computeVertexNormals();return g}
-function scatter(geos,mat,count,place,o={}){const per=Math.ceil(count/geos.length);const m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3();
- geos.forEach((g,gi)=>{const im=new THREE.InstancedMesh(g,mat,per);let n=0;
+// Instances are bucketed into 64 m cells, one InstancedMesh per cell: a single mesh spanning the whole map can never be
+// frustum-culled (its bounds cover everything), so every tree and tuft was drawn twice a frame, shadows included.
+function scatter(geos,mat,count,place,o={}){const per=Math.ceil(count/geos.length);const m=new THREE.Matrix4(),q=new THREE.Quaternion(),s=new THREE.Vector3(),CELL=128;
+ geos.forEach((g,gi)=>{const cells=new Map();let n=0;
   for(let t=0;t<per*10&&n<per;t++){const r=place();if(!r)continue;q.setFromEuler(new THREE.Euler(r.rx||0,r.ry??rand()*6.28,r.rz||0));s.set(...(r.s||[1,1,1]));
-   m.compose(new THREE.Vector3(r.x,r.y,r.z),q,s);im.setMatrixAt(n,m);if(r.color&&im.setColorAt)im.setColorAt(n,r.color);n++;if(r.col)addCircle(r.x,r.z,r.col)}
-  im.count=n;im.castShadow=o.cast!==false;im.receiveShadow=true;scene.add(im)})}
+   m.compose(new THREE.Vector3(r.x,r.y,r.z),q,s);const k=Math.floor(r.x/CELL)+','+Math.floor(r.z/CELL);let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push([m.clone(),r.color]);n++;if(r.col)addCircle(r.x,r.z,r.col)}
+  for(const list of cells.values()){const im=new THREE.InstancedMesh(g,mat,list.length);list.forEach(([mm,col],i)=>{im.setMatrixAt(i,mm);if(col)im.setColorAt(i,col)});
+   im.castShadow=o.cast!==false;im.receiveShadow=true;im.computeBoundingSphere();scene.add(im)}})}
 const clear=(x,z,extra=0)=>{for(const k in ARENAS){const A=ARENAS[k];if(Math.hypot(x-A.x,z-A.z)<A.r+2+extra)return false}
  for(const b of BEACONS)if(Math.hypot(x-b.x,z-b.z)<4)return false;if(Math.hypot(x-CRYPT.x,z-CRYPT.z)<CRYPT.r+4)return false;return true};
 
@@ -170,4 +173,23 @@ export function buildProps(){
  /* ---------- beacons ---------- */
  for(const b of BEACONS){const y=terrainH(b.x,b.z);b.y=y;cyl(.6,.9,.9,M.stone,b.x,y+.45,b.z,8);addCircle(b.x,b.z,.8);
   const g=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,color:'#ffae55',blending:THREE.AdditiveBlending,transparent:true,depthWrite:false,opacity:.25}));g.scale.set(2.4,2.4,1);g.position.set(b.x,y+1.4,b.z);scene.add(g);
-  b.sprite=g;const ls={x:b.x,y:y+1.6,z:b.z,color:'#ffae55',intensity:6,range:10,flicker:.4,sprite:false,beacon:b.id};lightSources.push(ls);b.light=ls;beaconMeshes.push(b)}}
+  b.sprite=g;const ls={x:b.x,y:y+1.6,z:b.z,color:'#ffae55',intensity:6,range:10,flicker:.4,sprite:false,beacon:b.id};lightSources.push(ls);b.light=ls;beaconMeshes.push(b)}
+ batchStatic()}
+
+/* ---------- static batching ----------
+ Hundreds of box/cylinder pieces (walls, pillars, steps) were one draw call each, twice with shadows.
+ Merge them per material, per shadow flag and per 40 m cell: a few dozen calls, and each cell still frustum-culls.
+ Pieces the game later hides or moves (fog gates, rubble, illusory walls) are left alone. */
+export const batchStats={before:0,after:0};
+function batchStatic(){const keep=new Set([...Object.values(fogWalls).map(f=>f.mesh),...Object.values(secretMeshes).map(s=>s.mesh)]);
+ const groups=new Map(),CELL=40;
+ for(const o of [...scene.children]){if(!o.isMesh||!o.userData.batch||keep.has(o)||Array.isArray(o.material))continue;
+  const k=o.material.uuid+'|'+(o.castShadow?1:0)+'|'+Math.floor(o.position.x/CELL)+','+Math.floor(o.position.z/CELL);
+  let g=groups.get(k);if(!g)groups.set(k,g={mat:o.material,cast:o.castShadow,list:[]});g.list.push(o)}
+ for(const g of groups.values()){batchStats.before+=g.list.length;if(g.list.length<2){batchStats.after+=g.list.length;continue}
+  const geos=g.list.map(o=>{o.updateMatrixWorld(true);const q=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();q.applyMatrix4(o.matrixWorld);
+   for(const n of Object.keys(q.attributes))if(!['position','normal','uv'].includes(n))q.deleteAttribute(n);return q});
+  const merged=mergeGeometries(geos,false);if(!merged){batchStats.after+=g.list.length;continue}
+  merged.computeBoundingSphere();merged.computeBoundingBox();const m=new THREE.Mesh(merged,g.mat);m.castShadow=g.cast;m.receiveShadow=true;m.matrixAutoUpdate=false;m.updateMatrix();
+  for(const o of g.list){scene.remove(o);o.geometry.dispose()}for(const q of geos)q.dispose();scene.add(m);batchStats.after++}}
+

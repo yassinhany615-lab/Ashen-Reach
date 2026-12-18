@@ -14,6 +14,7 @@ async function launch(o={}){const server=await serve();const port=server.address
   if(fs.existsSync(f))route.fulfill({path:f,contentType:'text/javascript'});else route.abort()});
  await ctx.route(/fonts\.(googleapis|gstatic)\.com/,r=>r.abort());
  const page=await ctx.newPage();const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
+ if(o.init)await page.addInitScript(o.init); // e.g. a stubbed gamepad
  if(o.manual)await page.addInitScript(()=>{let cb=[];const raf=window.requestAnimationFrame.bind(window);window.__manual=false;
   window.requestAnimationFrame=f=>{if(window.__manual){cb.push(f);return 1}return raf(f)};window.__tick=(n=1,dt=1/30)=>{for(let i=0;i<n;i++){const c=cb;cb=[];window.__fakeNow=(window.__fakeNow||performance.now())+dt*1000;c.forEach(f=>f(window.__fakeNow))}}});
  await page.goto(`http://localhost:${port}/index.html`);
