@@ -130,7 +130,7 @@ function startRoll(pl,mv){if(!canAct(pl))return null;const R=ROLLS[rollClass()];
  play(pl.a,'roll',{loop:false,dur:R.dur,fade:.08,rm:R.rm});sfx('roll',{pos:pl,rate:R.dur>.8?.8:1});return s}
 
 /* ---------- main update ---------- */
-export function updatePlayer(dt,mv){const pl=G.pl,s=pl.s;s.t+=dt;pl.sinceRoll+=dt;
+export function updatePlayer(dt,mv){const pl=G.pl,s=pl.s;s.t+=dt;pl.sinceRoll+=dt;pl.rollHold=mv.sprintHeld?(pl.rollHold||0)+dt:0;
  // camera-relative stick direction
  // the camera sits at yaw around the player, so "forward" on the stick is (-sin yaw, -cos yaw) on the ground
  if(mv.mag>.05){const cy=Math.cos(G.cam.yaw),sy=Math.sin(G.cam.yaw);mv.wx=mv.my*sy+mv.mx*cy;mv.wz=mv.my*cy-mv.mx*sy}else mv.wx=mv.wz=0;
@@ -153,8 +153,9 @@ export function updatePlayer(dt,mv){const pl=G.pl,s=pl.s;s.t+=dt;pl.sinceRoll+=d
  else if(nm==='atk')attackStep(pl,s,dt,mv);
  else if(nm==='roll'){const f=s.t/s.dur;pl.iframes=f>s.iw[0]&&f<s.iw[1]?.05:0;
   if(f>.62&&take('attack',.4)&&canAct(pl)){startAttack(pl,'rolling');pl.sinceRoll=0}
-  else if(f>.78&&peek('roll',.3)&&canAct(pl)){take('roll');startRoll(pl,mv)}
-  else if(s.t>=s.dur){pl.sinceRoll=0;set(pl,'loco')}}
+  else if(f>.6&&peek('roll',.3)&&canAct(pl)){take('roll');startRoll(pl,mv)}
+  // the travel is ~85% done at 60%: what is left is the get-up, so moving or guarding takes over from there
+  else if(s.t>=s.dur||f>.6&&(mv.mag>.3||mv.guard)){pl.sinceRoll=0;pl.iframes=0;set(pl,'loco')}}
  else if(nm==='hurt'||nm==='blockhit'||nm==='parried'){if(nm==='hurt'){drive(pl.a,s,'hurt',{loop:false,dur:s.dur,fade:.06})}else if(nm==='blockhit'){drive(pl.a,s,'block_hit',{loop:false,dur:s.dur,fade:.06})}
   if(nm==='parried'&&s.t>.12&&take('attack',.6)){const t=riposteTarget(pl);if(t)startAttack(pl,'riposte');else startAttack(pl,'light',0)}
   else if(s.t>=s.dur)set(pl,'loco')}
@@ -199,9 +200,9 @@ function loco(pl,s,dt,mv){const W=pl.weaponDef,CL=clips(pl);
  const caster=hasCatalyst()&&selectedSpell();
  if(take('s1',.4)){if(caster){if(startSpell(pl,selectedSpell(),mv)){pl.sprinting=false;pl.guarding=false;return}}else if(useArt(pl,G.save.slots[0],mv))return}
  if(take('s2',.4)){if(useArt(pl,caster?selectedArt():G.save.slots[1],mv))return}
- // roll fires on release if the button was tapped; holding it sprints
- const rollHeld=mv.sprintHeld;if(rollHeld){pl.rollHold=(pl.rollHold||0)+dt}else{if(pl.rollHold>0&&pl.rollHold<.28&&canAct(pl)){pl.rollHold=0;take('roll');startRoll(pl,mv);return}pl.rollHold=0}
- if(peek('roll',.4)&&!rollHeld&&canAct(pl)){take('roll');startRoll(pl,mv);return}
+ // the roll fires the moment the button goes down (no waiting for release); keep holding it to sprint out of the roll
+ const rollHeld=mv.sprintHeld;
+ if(peek('roll',.4)&&canAct(pl)){take('roll');startRoll(pl,mv);return}
  // movement
  const sprint=rollHeld&&pl.rollHold>=.28&&mv.mag>.3&&pl.st>0&&!pl.guarding;pl.sprinting=sprint;
  let speed=mv.mag<.05?0:pl.guarding?SPEED.guard:sprint?SPEED.sprint:mv.mag<.55?SPEED.walk:SPEED.run;if(pl.lock&&!sprint&&speed>SPEED.lockWalk)speed=pl.lock?Math.min(speed,3.6):speed;

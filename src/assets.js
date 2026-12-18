@@ -29,7 +29,7 @@ export const CL={
  // locomotion
  gs_idle:['Great_Sword_Idle'],gs_walk:['Great_Sword_Walk'],gs_strafe:['Great_Sword_Strafe'],gs_run:['Standard_Run'],sprint:['Sprint'],
  walk:['Walking'],idle:['Neutral_Idle'],ss_idle:['Sword_And_Shield_Idle'],ss_walk:['Sword_And_Shield_Walk'],
- z_walk:['Zombie_Transition'],z_run:['Zombie_Running'],z_idle:['Injured_Idle'],mu_idle:['Mutant_Idle'],mu_run:['Mutant_Run'],
+ z_walk:['Zombie_Transition'],z_run:['Zombie_Running'],z_idle:['Mutant_Idle'],mu_idle:['Mutant_Idle'],mu_run:['Mutant_Run'],
  // greatsword
  tc1:['Two_Hand_Sword_Combo',0,.95,{rm:1}],tc2:['Two_Hand_Sword_Combo',.9,1.85,{rm:1}],tc3:['Two_Hand_Sword_Combo',1.85,3.1,{rm:1}],
  gs_heavy:['Stable_Sword_Outward_Slash',.2,1.6,{rm:1}],gs_heavy2:['Stable_Sword_Inward_Slash',.25,1.7,{rm:1}],gs_over:['Great_Sword_Attack',0,1.17,{rm:1}],

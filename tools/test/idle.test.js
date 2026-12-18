@@ -44,6 +44,20 @@ const W=ms=>new Promise(r=>setTimeout(r,ms));
  const s=await E(()=>{const g=window.__game,G=g.G,pl=G.pl;g.tp(-3,22);pl.s={name:'loco',t:0};for(let i=0;i<10;i++)g.step(1/30);const x0=pl.x,z0=pl.z,f0=pl.face,y0=G.cam.yaw;
   for(let i=0;i<90;i++){window.__I.pollPad();g.step(1/30)}return {d:Math.hypot(pl.x-x0,pl.z-z0),f:Math.abs(pl.face-f0),y:Math.abs(G.cam.yaw-y0)}});
  ok('nothing touched for 3 s: the player does not move or turn, the camera does not turn',s.d<.001&&s.f<.001&&s.y<.001,JSON.stringify(s));
+ // 6 every animation keeps the feet on the ground at some point (a clip whose feet never come down floats the body)
+ const scan=await E(async()=>{const A=await import('/src/assets.js');const g=window.__game;const bad=[];let n=0;
+  for(const key of['hollow1','vanguard']){const a=A.makeActor(key);const R=a.root;const feet=['mixamorigLeftToeBase','mixamorigRightToeBase','mixamorigLeftFoot','mixamorigRightFoot'].map(x=>R.getObjectByName(x)).filter(Boolean);
+   for(const name of Object.keys(g.CL)){let act;try{act=A.play(a,name,{loop:true,fade:0})}catch(e){continue}n++;const dur=act.getClip().duration;let lo=1e9;
+    for(let i=0;i<=12;i++){act.time=dur*i/12;a.mixer.update(0);R.updateMatrixWorld(true);lo=Math.min(lo,...feet.map(b=>b.getWorldPosition(new b.position.constructor()).y))}
+    if(lo>.25||lo<-.3)bad.push(key+'/'+name+' '+lo.toFixed(2))}}
+  return {n,bad}});
+ ok(`every animation touches the ground (${scan.n} clip/body pairs)`,scan.bad.length===0,scan.bad.join(', '));
+ // 7 idle enemies stand on the ground
+ const fl=await E(async()=>{const g=window.__game,G=g.G,W=await import('/src/world.js');const bad=[];
+  for(const e of G.enemies){e.home={x:e.spawn.x,z:e.spawn.z};e.x=e.spawn.x;e.z=e.spawn.z;g.tp(e.home.x+40*Math.sin(1),e.home.z+40*Math.cos(1));G.pl.iframes=999;for(let i=0;i<6;i++)g.step(1/30);if(!e.a.root.visible||e.s.name==='dead')continue;e.a.root.updateMatrixWorld(true);
+   const m=Math.min(...['mixamorigLeftToeBase','mixamorigRightToeBase'].map(n=>e.a.root.getObjectByName(n)).filter(Boolean).map(b=>b.getWorldPosition(new b.position.constructor()).y))-W.groundY(e.x,e.z);
+   if(Math.abs(m)>.3)bad.push(e.type+' '+e.a.curName+' '+m.toFixed(2))}return bad});
+ ok('idle enemies stand on the ground, none float',fl.length===0,fl.slice(0,5).join(', '));
  const real=errors.filter(e=>!/Failed to load resource/.test(e));ok('no page errors',real.length===0,real.slice(0,3).join(' | '));
  for(const [r,n,d] of results)console.log(r.padEnd(5),n,d?' '+d:'');
  const f=results.filter(r=>r[0]==='FAIL').length;console.log(`\n${results.length-f}/${results.length} passed`);await h.close();process.exit(f?1:0)})();

@@ -109,11 +109,13 @@ const ELITE_PICK={bridge:['storm','frost'],graves:['frost','blood','frost'],keep
 export function spawnAll(){const n={};for(const sp of SPAWNS){const A=ARCH[sp.type];const r=regionAt(sp.x,sp.z),list=ELITE_PICK[r];
   if(list&&!A.big&&sp.type!=='acolyte'){n[r]=(n[r]||0)+1;if(n[r]%3===2&&!sp.elite&&list.length)sp.elite=list[(n[r]/3|0)%list.length]}
   const e=makeEnemy(sp,A);G.enemies.push(e)}}
+// ordinary foes' health relative to the table above: at 1.0 a new character cut down Hollows in 2-3 light blows
+const ENEMY_HP=1.6;
 function makeEnemy(sp,A){const R=seeded(Math.round(sp.x*13+sp.z*7)+11),model=A.models[(R()*A.models.length)|0],scale=(A.scale||1)*(.95+R()*.1);
  const a=makeActor(model,scale);if(A.weapon)enemyWeapon(a,A.weapon,A.wscale||1);
  const region=regionAt(sp.x,sp.z),K=REGION_K[region]||1;
  const e={team:'foe',type:sp.type,A,a,model,home:{x:sp.x,z:sp.z},spawn:sp,region,K,r:A.r*scale/(A.scale||1),h:(MODELS[model].height||1.8)*scale,
-  big:!!A.big,armored:!!A.armored,flesh:A.flesh!==false,parryable:!!A.parryable,maxHp:Math.round(A.hp*K),maxPoise:A.poise,flinchAt:A.flinch,maxGuard:A.guard||0,
+  big:!!A.big,armored:!!A.armored,flesh:A.flesh!==false,parryable:!!A.parryable,maxHp:Math.round(A.hp*K*ENEMY_HP),maxPoise:A.poise,flinchAt:A.flinch,maxGuard:A.guard||0,
   x:0,y:0,z:0,face:0,s:{name:'idle',t:0},dead:false,active:true,staggerTime:1.7,poiseRegenDelay:3};
  const R0=RES[sp.type]||{};e.res={...R0.res};e.resB={...R0.resB};e.undead=!!R0.undead;e.name=A.name;e.embK=1;
  const El=sp.elite&&ELITES[sp.elite];

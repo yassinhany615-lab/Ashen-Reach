@@ -148,3 +148,20 @@ Written before the overhaul. It records what was wrong, what is kept, and what r
   - **Keys held when the window loses focus.** A key released while the game was in the background stayed held, so the character kept walking or turning. All keys and buttons are now released on blur.
   - **The touch stick when the app is backgrounded.** It also stayed held, because no finger-up event ever arrived. It is now released when the page is hidden or loses pointer capture.
 - **The new suite tools/test/idle.test.js covers all four cases.** It failed 9 of 11 checks before the fix and passes all 11 after it.
+
+## 9. Floating enemies, roll delay, early damage
+
+- **Idle Hollows floated about a metre in the air.** Measured on all 28 Hollows and Hollow Soldiers; every other enemy type stood within 6 cm of the ground.
+  - Cause: their idle animation (`Injured_Idle`) is a lying-down pose that keeps a standing hip height, so the body lay flat in mid-air until the Hollow noticed the player and switched to walking. Summoned shades used the same clip.
+  - Fix: they now use the hunched `Mutant_Idle`.
+  - The idle suite now scans every animation on two body types and fails if the feet never touch the ground. It flags the old clip at 1.07 m.
+- **The roll waited for the button to be released.**
+  - Causes:
+    - A tap only rolled on release, and holding for 0.28 s or longer turned into a sprint with no roll at all.
+    - The last 40% of the roll is a get-up that could not be cancelled.
+  - Fix: the roll fires on the press, and holding the button flows into a sprint. From 60% of the roll (85% of its travel is done by then), moving or guarding ends it.
+  - The combat suite checks all three: the roll starts on the first frame, a held roll flows into a sprint, and moving cancels the get-up.
+- **Early enemies died too fast.**
+  - Measured with a real first light attack from each class at level 1: Hollows died in 2–3 hits, Hollow Soldiers in 3–4, Fallen Knights in 6–10.
+  - Fix: ordinary enemies have 1.6× health (`ENEMY_HP` in enemies.js). Hollows now take 3–5 hits and Hollow Soldiers 4–6, depending on the weapon.
+  - Bosses are unchanged: the Warden takes about 34 light hits from a new Vanguard.

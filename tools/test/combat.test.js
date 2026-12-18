@@ -41,6 +41,16 @@ const results=[];const ok=(name,cond,detail='')=>{results.push([cond?'PASS':'FAI
  const roll=await E(()=>{const g=window.__game,G=g.G,pl=G.pl;T.run(40);const x0=pl.x,z0=pl.z;g.press('roll');let iframes=0,frames=0;for(let i=0;i<30;i++){T.run(1);if(pl.s.name==='roll'){frames++;if(pl.iframes>0)iframes++}}return {d:Math.hypot(pl.x-x0,pl.z-z0),iframes,frames}});
  ok('roll travels ~3.3 m',roll.d>2.9&&roll.d<3.8,`${roll.d.toFixed(2)} m`);
  ok('roll has invincibility frames',roll.iframes>=8&&roll.iframes<roll.frames,`${roll.iframes} of ${roll.frames} frames`);
+ // the roll fires as the button goes down (held, not released), and moving cancels the get-up at the end
+ const rp=await E(()=>{const g=window.__game,G=g.G,pl=G.pl;T.run(40);pl.st=999;g.input.held.roll=true;g.press('roll');T.run(1);const first=pl.s.name;
+  // keep holding through the roll and move: it flows into a sprint
+  g.input.my=-1;for(let i=0;i<40;i++)T.run(1);const sprint=pl.sprinting;g.input.held.roll=false;g.input.my=0;T.run(30);
+  // cancel: roll, then push the stick once the travel is mostly done
+  g.press('roll');T.run(1);const full=Math.round(pl.s.dur*30);let t=0;while(pl.s.name==='roll'&&t<60){if(pl.s.t/pl.s.dur>.62)g.input.my=-1;T.run(1);t++}g.input.my=0;
+  return {first,sprint,cancelAt:t,full,after:pl.s.name}});
+ ok('roll starts on the frame the button goes down, even while held',rp.first==='roll',rp.first);
+ ok('holding the roll button flows into a sprint',rp.sprint===true,String(rp.sprint));
+ ok('moving cancels the roll\'s get-up',rp.after==='loco'&&rp.cancelAt<rp.full-3,`left the roll at frame ${rp.cancelAt} of ${rp.full}`);
  // 6. enemy blow during i-frames misses; outside, it lands
  const dodge=await E(()=>{const g=window.__game,G=g.G,pl=G.pl;T.run(40);const A=window.__game.G;
   const fake={x:pl.x+1,z:pl.z,team:'foe'};const hp0=pl.hp;pl.iframes=.2;const r1=A.hooks.__hit?null:null;return {hp0}});
