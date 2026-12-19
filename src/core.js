@@ -30,7 +30,10 @@ export const camera=new THREE.PerspectiveCamera(58,1,.1,1600);
 /* ---------- post: bloom, grade, vignette, grain, damage flash, letterbox ---------- */
 export const composer=new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene,camera));
-export const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.45,.55,.88);composer.addPass(bloom);
+export const bloom=new UnrealBloomPass(new THREE.Vector2(256,256),.45,.55,.88);
+// three's bloom pass always blurs at half the buffer and ignores its resolution once built; scale it per preset instead
+let bloomShare=.5;{const own=bloom.setSize.bind(bloom);bloom.setSize=(w,h)=>own(Math.max(16,Math.round(w*bloomShare*2)),Math.max(16,Math.round(h*bloomShare*2)))}
+composer.addPass(bloom);
 composer.addPass(new OutputPass());
 export const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},uTime:{value:0},uRes:{value:new THREE.Vector2(1,1)},uHurt:{value:0},uBox:{value:0},uSat:{value:.86},uTint:{value:new THREE.Vector3(1,1,1)}},
  vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -46,11 +49,38 @@ composer.addPass(grade);
 /* ---------- sizing: follow the canvas's real on-screen size every frame ----------
    Phones change size without a reliable resize event (rotation, fullscreen, address bar), and a stale size stretches the
    picture. Reading the displayed size each frame and re-sizing only when it changed costs nothing and can't go stale. */
-export const view={w:0,h:0,portrait:false,quality:isTouch?'Medium':'High',onResize:[]};
-export function applyQuality(){renderer.setPixelRatio(Math.min(devicePixelRatio,view.quality==='High'?2:view.quality==='Medium'?1.25:1));view.w=0;checkSize()}
+/* What graphics chip is this? Browsers that expose it (Chrome, Edge, Safari) give a name such as "ANGLE (NVIDIA, GeForce RTX
+   4070 ...)" or "Apple GPU". A dedicated card starts on Ultra, everything else on High (phones and tablets on Medium); the
+   frame-rate governor in main.js then trims the resolution wherever that is too much. */
+export const gpu=(()=>{try{const gl=renderer.getContext(),ext=gl.getExtension('WEBGL_debug_renderer_info');
+ const name=String(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER));
+ const discrete=/nvidia|geforce|quadro|radeon\s*(rx|pro)|\brx\s*\d{3,4}|arc\s*a\d{3}/i.test(name);
+ return {name,discrete}}catch(e){return {name:'unknown',discrete:false}}})();
+export const view={w:0,h:0,portrait:false,quality:isTouch?'Medium':gpu.discrete?'Ultra':'High',scale:1,onResize:[]};
+/* Graphics presets. pr: the most pixels per CSS pixel (capped by the screen's own); msaa: samples for the post-processing
+   target (the renderer's own antialias does nothing once the composer draws into its own buffers); shadow: sun shadow map size
+   and the half-width of the area it covers; bloom: bloom buffer size as a share of the screen; grass: share of tufts drawn.
+   Ultra is for a dedicated graphics card: it renders above 1x on ordinary monitors (supersampling) and adds 4x MSAA. */
+export const QUALITY={
+ Ultra: {pr:2,  minPr:1.5,msaa:4,shadow:4096,reach:40,bloom:.75,grass:1, post:true, shadows:true},
+ High:  {pr:2,  minPr:0,  msaa:0,shadow:2048,reach:26,bloom:.5, grass:1, post:true, shadows:true},
+ Medium:{pr:1.25,minPr:0, msaa:0,shadow:1024,reach:26,bloom:.35,grass:.6,post:true, shadows:true},
+ Low:   {pr:1,  minPr:0,  msaa:0,shadow:1024,reach:26,bloom:.35,grass:0, post:false,shadows:false}};
+export const QUALITY_ORDER=['Ultra','High','Medium','Low'];
+export const qualityOf=()=>QUALITY[view.quality]||QUALITY.High;
+// the full-quality pixel ratio for this screen; view.scale (0.5 to 1, set by the frame-rate governor) shrinks it when frames run late
+export const basePixelRatio=()=>{const q=qualityOf();return Math.max(q.minPr,Math.min(devicePixelRatio,q.pr))};
+export function applyQuality(){const q=qualityOf();bloomShare=q.bloom;
+ renderer.setPixelRatio(basePixelRatio()*view.scale);
+ for(const t of [composer.renderTarget1,composer.renderTarget2])if(t.samples!==q.msaa){t.samples=q.msaa;t.dispose()}
+ if(sun.shadow.mapSize.x!==q.shadow){sun.shadow.mapSize.set(q.shadow,q.shadow);sun.shadow.map?.dispose();sun.shadow.map=null}
+ Object.assign(sun.shadow.camera,{left:-q.reach,right:q.reach,top:q.reach,bottom:-q.reach});sun.shadow.camera.updateProjectionMatrix();
+ view.w=0;checkSize()}
+// the governor's knob: changes only the resolution, so it is cheap to call often
+export function setRenderScale(k){k=clamp(k,.5,1);if(Math.abs(k-view.scale)<.01)return;view.scale=k;renderer.setPixelRatio(basePixelRatio()*k);view.w=0;checkSize()}
 export function checkSize(){const w=canvas.clientWidth||innerWidth,h=canvas.clientHeight||innerHeight;if(w===view.w&&h===view.h)return false;
  view.w=w;view.h=h;view.portrait=h>w;renderer.setSize(w,h,false);composer.setPixelRatio(renderer.getPixelRatio());composer.setSize(w,h);
- bloom.resolution.set(w/2,h/2);grade.uniforms.uRes.value.set(w,h);camera.aspect=w/h;camera.fov=view.portrait?70:56;camera.updateProjectionMatrix();
+ grade.uniforms.uRes.value.set(w,h);camera.aspect=w/h;camera.fov=view.portrait?70:56;camera.updateProjectionMatrix();
  document.documentElement.classList.toggle('portrait',view.portrait);view.onResize.forEach(f=>f(w,h));return true}
 
 /* ---------- sky (HDR stored as RGBE in a PNG) ---------- */

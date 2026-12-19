@@ -1,5 +1,5 @@
 // Boot, game flow and the frame loop.
-import {THREE,scene,camera,renderer,composer,grade,sun,sunDir,manager,stepMood,checkSize,view,canvas,glowTex} from './core.js';
+import {THREE,scene,camera,renderer,composer,grade,sun,sunDir,manager,stepMood,checkSize,view,canvas,glowTex,setRenderScale,qualityOf,QUALITY_ORDER,gpu} from './core.js';
 import {G,note,toast,updateTimers,clearTimers} from './state.js';
 import {$,isTouch,angDiff,clamp,lerp} from './util.js';
 import {groundY,regionAt,BEACONS,CRYPT} from './world.js';
@@ -18,12 +18,13 @@ import {spawnAll,updateEnemies,resetEnemies,ARCH} from './enemies.js';
 import {spawnBosses,updateBosses,resetActiveBoss,resetBoss} from './bosses.js';
 import {spawnNPCs,spawnItems,refreshItems,updateWorldItems,setupBreakables,nearestInteract,interact,NPCS} from './npcs.js';
 import {CLASSES,loadSave,newSave,persist,maxHp,eqT} from './progression.js';
-import {updateHUD,setPrompt,openRest,openPause,openShop,closePanel,menuOpen,menuNav,regionTitle,bossCard,settings,applySettings,helpHTML,buildClassPicker} from './ui.js';
+import {updateHUD,setPrompt,openRest,openPause,openShop,closePanel,menuOpen,menuNav,regionTitle,bossCard,settings,applySettings,saveSettings,helpHTML,buildClassPicker} from './ui.js';
 import {WEAPONS} from './weapons.js';
 
 /* ---------- world ---------- */
 buildTerrain();buildProps();initLightSprites();
-G.hooks.grass=v=>scene.traverse(o=>{if(o.isInstancedMesh&&o.userData.grass)o.visible=v});
+// share of grass tufts drawn (0 hides it); instances are placed in random order, so drawing the first n thins it evenly
+G.hooks.grass=k=>scene.traverse(o=>{if(o.isInstancedMesh&&o.userData.grass){o.userData.full??=o.count;o.count=Math.round(o.userData.full*k);o.visible=k>0}});
 // drifting embers in the air around the player
 const EMB=isTouch?140:260,embGeo=new THREE.BufferGeometry(),embPos=new Float32Array(EMB*3),embVel=new Float32Array(EMB);
 for(let i=0;i<EMB;i++){embPos[i*3]=(Math.random()-.5)*60;embPos[i*3+1]=Math.random()*16;embPos[i*3+2]=(Math.random()-.5)*60;embVel[i]=.3+Math.random()*.8}
@@ -55,7 +56,7 @@ ready.then(()=>{buildLooks();$('start').disabled=false;$('start').textContent=sa
 $('start').onclick=()=>{if(saved&&!$('start').dataset.sure){$('start').dataset.sure=1;$('start').textContent='Start over? Press again';return}begin(newSave(chosen,look),true)};
 $('cont').onclick=()=>{if(saved){saved.look=look;if(saved.cls!==chosen){/* keep the save's class */}begin(saved,false)}};
 
-function begin(save,fresh){initAudio();G.save=save;persist();applySettings();
+function begin(save,fresh){initAudio();gov.warm=3;G.save=save;persist();applySettings();
  $('title').style.display='none';$('hud').style.display='block';if(isTouch)$('pad').style.display='block';
  createPlayer();spawnAll();spawnBosses();spawnNPCs();spawnItems();refreshItems();setupBreakables();updateDrop();
  G.hooks.onBuffEnd=k=>onBuffEnd(G.pl,k);
@@ -110,8 +111,28 @@ function updateCamera(dt,mv){const pl=G.pl,c=G.cam;
 function togglePause(){if(menuOpen()){closePanel();return}if(!G.playing)return;openPause()}
 
 /* ---------- the frame ---------- */
+/* ---------- frame-rate governor ----------
+   Measures real frame times in half-second windows. Below ~50 fps it lowers the render resolution (down to half), and raises
+   it again in small steps once frames come in on time. If even half resolution can't hold 40 fps for several seconds, it steps
+   the graphics preset down once and says so. Paused while the tab is hidden, during long stalls (loading, tab switches), and
+   under the test harness's fixed time step. */
+export const gov={warm:3,t:0,n:0,fps:60,good:0,floorT:0,wait:0,backoff:4,lastUp:false,settle:0,enabled:true,
+ sample(raw){if(this.warm>0)this.warm-=raw;if(document.hidden||raw>.25||window.__fakeDt){this.t=this.n=0;return}this.t+=raw;this.n++;if(this.t<.5)return;
+  const avg=this.t/this.n;this.fps=1/avg;this.t=this.n=0;showFps();
+  if(!window.__noGov&&G.playing&&!G.paused&&this.warm<=0)this.decide(avg)},
+ decide(avg){if(!settings.autoRes||!this.enabled)return;this.wait=Math.max(0,this.wait-.5);
+  // the window right after a change still holds the resize itself; judge the one after it
+  if(this.settle){this.settle--;return}
+  if(avg>1/50){this.good=0;this.wait=Math.max(this.wait,this.backoff);if(view.scale>.5){this.settle=1;setRenderScale(view.scale*Math.max(.8,Math.sqrt((1/55)/avg)));
+    // a step up that had to be taken back means that resolution is the limit: wait longer before trying it again
+    if(this.lastUp)this.backoff=Math.min(60,this.backoff*2);this.lastUp=false;this.wait=this.backoff}
+   else if(avg>1/40&&(this.floorT+=.5)>=6){this.floorT=0;const i=QUALITY_ORDER.indexOf(settings.quality);
+    if(i>=0&&i<QUALITY_ORDER.length-1){settings.quality=QUALITY_ORDER[i+1];view.scale=.8;this.settle=1;applySettings();saveSettings();note(`Graphics set to ${settings.quality} to keep the game smooth`)}}}
+  else{this.floorT=0;if(avg<1/57&&++this.good>=3&&!this.wait&&view.scale<1){setRenderScale(view.scale+.05);this.good=0;this.lastUp=true;this.settle=1}}}};
+function showFps(){if(!settings.fps)return;const el=$('fps');el.textContent=`${Math.round(gov.fps)} fps · ${settings.quality} · ${Math.round(view.scale*100)}% res`}
+
 const clock=new THREE.Clock();let fps=60,lastRegion=null,stepT=0;
-function frame(){requestAnimationFrame(frame);let dt=Math.min(clock.getDelta(),.05);if(window.__fakeDt)dt=window.__fakeDt;fps=lerp(fps,1/Math.max(dt,1e-3),.05);
+function frame(){requestAnimationFrame(frame);const raw=clock.getDelta();let dt=Math.min(raw,.05);if(window.__fakeDt)dt=window.__fakeDt;fps=lerp(fps,1/Math.max(dt,1e-3),.05);gov.sample(raw);
  checkSize();pollPad(menuNav);
  if(take('pause'))togglePause();if(take('menu')&&G.playing)menuOpen()?closePanel():openPause({tab:'equip'});
  G.T+=dt;windU.uTime.value=G.T;lavaU.uTime.value=G.T;grade.uniforms.uTime.value=G.T;
@@ -129,7 +150,7 @@ function frame(){requestAnimationFrame(frame);let dt=Math.min(clock.getDelta(),.
  for(const k in fogWalls){const f=fogWalls[k];if(f.mesh.material.opacity!==undefined&&!k.endsWith('rubble'))f.mesh.material.opacity=.25+Math.sin(G.T*2+k.length)*.08}
  grade.uniforms.uHurt.value=G.hurtFlash||0;G.hurtFlash=Math.max(0,(G.hurtFlash||0)-dt*1.2);if(pl&&!pl.dead&&pl.hp<maxHp()*.25)grade.uniforms.uHurt.value=Math.max(grade.uniforms.uHurt.value,.35+Math.sin(G.T*4)*.1);
  grade.uniforms.uBox.value+=((G.letterbox||0)-grade.uniforms.uBox.value)*Math.min(1,dt*4);
- if(settings.quality==='Low')renderer.render(scene,camera);else composer.render(dt)}
+ if(!qualityOf().post)renderer.render(scene,camera);else composer.render(dt)}
 
 function titleCam(dt){const t=tmp.set(2.5,groundY(2.5,9)+1.6,9);camera.position.set(t.x+Math.sin(G.cam.yaw)*9,t.y+3,t.z+Math.cos(G.cam.yaw)*9);camera.lookAt(t)}
 
@@ -155,4 +176,4 @@ window.__game={ready:false,G,SPELLS,SCHOOLS,SPELL_FX,startSpell,clearMagic,equip
  get pl(){return G.pl},get fps(){return fps},
  step:(n,dt=1/30)=>{for(let i=0;i<n;i++)step(dt)},
  tp:(x,z)=>{const p=G.pl;p.x=x;p.z=z;p.y=groundY(x,z);camPos.set(x+3,p.y+3,z+3)},
- camera,renderer,scene,play,makeActor,stepActor:null,refreshItems,updateDrop,respawn,openRest,openPause,closePanel};
+ camera,renderer,scene,composer,view,gov,gpu,settings,applySettings,play,makeActor,stepActor:null,refreshItems,updateDrop,respawn,openRest,openPause,closePanel};

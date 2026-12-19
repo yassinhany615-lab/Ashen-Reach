@@ -1,7 +1,7 @@
 // Interface: the HUD (bars, embers and level progress, flask, arts with cooldowns, boss bar, lock reticle, prompts,
 // region titles), and the menus (rest, level up, equipment, arts, travel, shop, pause, settings). Menus are plain DOM;
 // a controller moves focus with the D-pad, ✕ selects and ○ goes back.
-import {THREE,camera,view,applyQuality,renderer,sun,grade} from './core.js';
+import {THREE,camera,view,applyQuality,renderer,sun,grade,QUALITY,QUALITY_ORDER,qualityOf} from './core.js';
 import {G,note} from './state.js';
 import {$,isTouch} from './util.js';
 import {CLASSES,ATTRS,ARTS,ARMOR,TALISMANS,maxHp,maxSt,maxFp,flaskHeal,attackRating,artPower,levelCost,levelUp,UPGRADE,ART_UP,upgradeWeapon,upgradeArt,meetsReq,persist,wipeSave,
@@ -17,10 +17,11 @@ import {GP,clearPresses,releaseMouse} from './input.js';
 import {cooldownOf} from './arts.js';
 
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-export const settings=(()=>{try{return Object.assign({quality:view.quality,voice:true,music:.55,sens:1,invertY:false,shake:true},JSON.parse(localStorage.getItem('ashen-reach-settings')||'{}'))}catch(e){return {quality:view.quality,voice:true,music:.55,sens:1,invertY:false,shake:true}}})();
+const DEFAULTS=()=>({quality:view.quality,autoRes:true,fps:false,voice:true,music:.55,sens:1,invertY:false,shake:true});
+export const settings=(()=>{try{const s=Object.assign(DEFAULTS(),JSON.parse(localStorage.getItem('ashen-reach-settings')||'{}'));if(!QUALITY[s.quality])s.quality=view.quality;return s}catch(e){return DEFAULTS()}})();
 export function saveSettings(){try{localStorage.setItem('ashen-reach-settings',JSON.stringify(settings))}catch(e){}}
-export function applySettings(){view.quality=settings.quality;applyQuality();renderer.shadowMap.enabled=settings.quality!=='Low';sun.castShadow=settings.quality!=='Low';
- audioState.voice=settings.voice;setMusicVolume(settings.music);G.hooks.grass?.(settings.quality!=='Low')}
+export function applySettings(){view.quality=settings.quality;if(!settings.autoRes)view.scale=1;applyQuality();const q=qualityOf();renderer.shadowMap.enabled=q.shadows;sun.castShadow=q.shadows;
+ audioState.voice=settings.voice;setMusicVolume(settings.music);G.hooks.grass?.(q.grass);$('fps').style.display=settings.fps?'block':'none'}
 
 /* ---------- notes, toasts, region titles ---------- */
 let noteT=0,toastT=0,titleT=0;
@@ -158,7 +159,10 @@ function artsHTML(atBeacon){const s=G.save;let h=`<small class="sub">Two arts ar
  return h}
 function travelHTML(){const s=G.save;let h='<small class="sub">Travel to any beacon you have lit.</small>';
  for(const b of BEACONS){const lit=s.lit[b.id];h+=`<div class="row"><span>${lit?esc(b.name):'<span class="dim">Unlit beacon</span>'}${s.beacon===b.id?' <em>here</em>':''}</span>${lit&&s.beacon!==b.id?`<button data-a="travel" data-v="${b.id}" data-k="tr-${b.id}">Travel</button>`:''}</div>`}return h}
-function settingsHTML(){const S=settings;return `<div class="row"><span>Graphics</span><button data-a="qual" data-k="qual">${S.quality}</button></div>
+const QUAL_NOTE={Ultra:'For a dedicated graphics card: sharper image, 4× anti-aliasing, wider sharper shadows',High:'Full detail',Medium:'Lighter shadows, bloom and grass, lower resolution',Low:'No shadows, grass or post-processing'};
+function settingsHTML(){const S=settings;return `<div class="row"><span>Graphics<br><small>${QUAL_NOTE[S.quality]}</small></span><button data-a="qual" data-k="qual">${S.quality}</button></div>
+ <div class="row"><span>Adaptive resolution<br><small>Lowers the resolution when frames run late, to hold the frame rate</small></span><button data-a="autoRes" data-k="autoRes">${S.autoRes?'On':'Off'}</button></div>
+ <div class="row"><span>Frame-rate counter</span><button data-a="fps" data-k="fps">${S.fps?'On':'Off'}</button></div>
  <div class="row"><span>Voices</span><button data-a="voice" data-k="voice">${S.voice?'On':'Off'}</button></div>
  <div class="row"><span>Music</span><button data-a="music" data-k="music">${Math.round(S.music*100)}%</button></div>
  <div class="row"><span>Camera speed</span><button data-a="sens" data-k="sens">${S.sens.toFixed(1)}×</button></div>
@@ -186,7 +190,9 @@ const ACTS={
  tal(id){const s=G.save,i=s.tslots.indexOf(id);if(i>=0)s.tslots[i]=null;else{const f=s.tslots.indexOf(null);if(f>=0)s.tslots[f]=id;else{s.tslots[1]=id}}G.pl.hp=Math.min(G.pl.hp,maxHp());persist();rerender()},
  travel(id){closePanel();G.hooks.travel?.(id)},
  buy(id){if(buy(id)){sfx('pickup');rerender()}},
- qual(){settings.quality=settings.quality==='High'?'Medium':settings.quality==='Medium'?'Low':'High';applySettings();saveSettings();rerender()},
+ qual(){settings.quality=QUALITY_ORDER[(QUALITY_ORDER.indexOf(settings.quality)+1)%QUALITY_ORDER.length];view.scale=1;applySettings();saveSettings();rerender()},
+ autoRes(){settings.autoRes=!settings.autoRes;applySettings();saveSettings();rerender()},
+ fps(){settings.fps=!settings.fps;applySettings();saveSettings();rerender()},
  voice(){settings.voice=!settings.voice;if(!settings.voice)stopVoice();applySettings();saveSettings();rerender()},
  music(){settings.music=settings.music>=.99?0:Math.round((settings.music+.25)*100)/100;if(settings.music>1)settings.music=1;applySettings();saveSettings();rerender()},
  sens(){settings.sens=settings.sens>=1.95?.5:Math.round((settings.sens+.25)*100)/100;saveSettings();rerender()},

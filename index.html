@@ -18,6 +18,7 @@ canvas{display:block}
 .fell{font-family:"IM Fell English SC",Georgia,serif;letter-spacing:.02em}
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;display:none}
+#fps{position:fixed;left:50%;transform:translateX(-50%);top:max(4px,var(--sat));z-index:30;font:12px "Alegreya Sans",sans-serif;color:#cfd8c8;background:#0008;padding:1px 8px;pointer-events:none;display:none}
 #tl{position:absolute;left:max(14px,var(--sal));top:max(12px,var(--sat));width:min(48vw,330px)}
 .bar{height:8px;background:#000a;border:1px solid #000c;outline:1px solid #6b5a3a55;margin-bottom:5px;position:relative;width:calc(100% * var(--w,1));transition:width .4s}
 .bar i{position:absolute;inset:0;transform-origin:left;display:block}
@@ -157,6 +158,7 @@ body.gp .ov button:focus{outline:2px solid #fff;outline-offset:2px}
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="fps"></div>
 
 <div id="hud">
   <div id="ebars"></div>

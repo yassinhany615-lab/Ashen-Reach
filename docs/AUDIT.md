@@ -165,3 +165,18 @@ Written before the overhaul. It records what was wrong, what is kept, and what r
   - Measured with a real first light attack from each class at level 1: Hollows died in 2–3 hits, Hollow Soldiers in 3–4, Fallen Knights in 6–10.
   - Fix: ordinary enemies have 1.6× health (`ENEMY_HP` in enemies.js). Hollows now take 3–5 hits and Hollow Soldiers 4–6, depending on the weapon.
   - Bosses are unchanged: the Warden takes about 34 light hits from a new Vanguard.
+
+## 10. PC version: presets and adaptive resolution
+
+- **Request:** run smoothly on a MacBook and look better on a gaming PC, with no paid tools or fees.
+- **Found:**
+  - The bloom pass ignored its configured resolution. three.js 0.160's `UnrealBloomPass.setSize` always uses half the drawing buffer, so at 2× pixel ratio on a Retina screen bloom ran at the full CSS resolution. Fixed by wrapping `setSize` with a per-preset share.
+  - The renderer's `antialias` flag did nothing on any preset with post-processing, because the composer draws into its own render targets, which had no MSAA.
+  - Nothing reacted to a slow machine: the only lever was the manual High/Medium/Low switch.
+- **Changes:**
+  - An Ultra preset (supersampling to at least 1.5×, 4× MSAA on the composer targets, a 4096 shadow map over ±40 m, a larger bloom buffer).
+  - Presets now also set bloom size and grass density. Medium draws 60% of the tufts, which works because tufts are placed in random order.
+  - The starting preset follows the reported graphics chip.
+  - A frame-rate governor (main.js `gov`) and an optional fps counter.
+- **Not verified:** real frame rates on any Mac or Windows machine. Headless Chromium renders on the CPU, so the graphics suite feeds the governor frame times directly. Whether a given MacBook holds 60 fps, and at what resolution, has to be read from the in-game counter.
+- **Desktop install:** service workers are blocked in the artifact frame, so this is not an installable web app (PWA). The artifact host offers installing an artifact from Claude as a Mac, Windows or Linux app at no cost.

@@ -12,7 +12,21 @@ python3 -m http.server 8765    # from the repository root
 
 Open http://localhost:8765. The characters also need the `pak/` files, which are **not in this repository** (see [Characters](#characters-not-included)).
 
-## Controls
+## Graphics and performance
+
+Settings → **Graphics** cycles four presets. The first launch picks one: **Ultra** when the browser reports a dedicated graphics card (NVIDIA, AMD Radeon RX/Pro, Intel Arc), **High** on other computers, **Medium** on phones and tablets.
+
+| Preset | Resolution | Anti-aliasing | Sun shadows | Bloom buffer | Grass | Post-processing |
+|---|---|---|---|---|---|---|
+| Ultra | screen's own, at least 1.5× (supersampled on ordinary monitors), at most 2× | 4× MSAA | 4096, ±40 m | 3/4 of the screen | all | yes |
+| High | screen's own, at most 2× | none | 2048, ±26 m | 1/2 | all | yes |
+| Medium | at most 1.25× | none | 1024 | 0.35 | 60% | yes |
+| Low | 1× | none | off | – | off | off |
+
+**Adaptive resolution** (on by default) watches the real frame rate in half-second windows while you play. Below about 50 fps it lowers the render resolution, down to half; once frames arrive on time it raises it again in 5% steps, waiting longer each time a raise has to be taken back. If half resolution still can't hold 40 fps for 6 seconds, it moves to the next preset down once, saves that, and tells you. **Frame-rate counter** shows fps, preset and current resolution at the top of the screen.
+
+Chrome and Edge report the graphics card; Safari reports only "Apple GPU" and Firefox may hide it, so those start on High and rely on adaptive resolution.
+
 
 | Action | Touch | PS5 controller (DualSense) | Keyboard |
 |---|---|---|---|
@@ -113,6 +127,7 @@ Install with `npm install`. The tests use Playwright's Chromium in headless mode
 | `node tools/test/classes.test.js` | All eleven classes start, attack, use their starting ability and reload from a save; equip load, hybrids, melee reach of every move, save migration (49) |
 | `node tools/test/input.test.js` | Keyboard, a simulated controller and real touch events drive movement, attacks, roll, guard, camera and menus (17) |
 | `node tools/test/idle.test.js` | With nothing touched nothing moves: a controller without the standard mapping (triggers resting at −1), a worn stick resting off-centre, keys held when the window loses focus, the touch stick when the app is backgrounded (11) |
+| `node tools/test/graphics.test.js` | Each preset sets its resolution, MSAA, shadow map, bloom size, grass share and post-processing and draws without a WebGL error; the menu cycles all four; the frame-rate governor lowers and restores resolution, waits after slow frames, steps the preset down only at the floor, ignores pauses; the fps counter (21) |
 | `npm run perf` | Simulation ms per step and draw calls / triangles per frame at nine locations, against mid-range-phone budgets |
 
 The headless browser draws on the CPU, at about 1–2 frames per second, so tests measure in game time rather than wall-clock time, and the perf probe does not report fps.
